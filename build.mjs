@@ -1,0 +1,24 @@
+import { mkdir, cp, rm } from "node:fs/promises";
+
+await rm("dist", { recursive: true, force: true });
+await mkdir("dist/vendor", { recursive: true });
+
+await cp("index.html", "dist/index.html");
+await cp("src", "dist/src", { recursive: true });
+
+await cp(
+  "node_modules/three/build/three.module.js",
+  "dist/vendor/three.module.js"
+);
+
+await cp(
+  "node_modules/three/build/three.core.js",
+  "dist/vendor/three.core.js"
+);
+
+await cp(
+  "node_modules/three/LICENSE",
+  "dist/vendor/THREE-LICENSE.txt"
+);
+
+console.log("Game build complete!");
