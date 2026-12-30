@@ -31,7 +31,8 @@ const roads=[
  {x:3,z:119,w:53,d:9}, // connection to the entrance garden
  {x:-24,z:103,w:10,d:32},
  {x:-45,z:113,w:52,d:8}, // in front of Admin Office
- {x:-49,z:78,w:8,d:64}, // AB-5 approach before Admin
+ {x:-49,z:85,w:8,d:50}, // approach before Admin
+ {x:-69,z:36,w:12,d:8}, // AB-5 west-facing entrance
  {x:-2,z:96,w:8,d:38}, // side of E-Library entrance
  {x:41,z:80,w:90,d:8}, // left of E-Library, towards AB-2
  {x:85,z:90,w:8,d:38}, // AB-2 straight ahead
@@ -200,7 +201,11 @@ for(let i=0;i<18;i++){
 obstacles.push({x:gardenX,z:gardenZ,w:11,d:11});
 // AB-2 is reached along the side of E-Library.
 courtyard(85,49);
-entranceBlock(-49,36,28,18,16,'Computer Centre AB-5','red');
+// AB-2 entrance faces south, directly towards the approach road.
+box(trim,85,4.35,73.5,8,.55,3,0,true);
+for(let dx of [-3.3,3.3])box(cream,85+dx,2.1,73.5,.42,4.2,.42);
+sign('AB-2',85,4.35,75.05,5.5,1.15,0,'#f2dfc1','#9a332b');
+faceBuilding(-49,36,28,18,16,'Computer Centre AB-5',-Math.PI/2,'red');
 block(8,25,30,20,16,'M Block');
 entranceBlock(88,15,28,20,12,'Annapurna');
 entranceBlock(87,-50,28,22,16,'AB-4','red');
@@ -272,7 +277,12 @@ for(let row=0;row<2;row++)for(let col=0;col<22;col++){
  box(color,x,1.53,z,1.5,.12,1.8);
  obstacles.push({x,z,w:1.8,d:4});
 }
-sign('CAMPUS PARKING',-56,2.8,220,10,1.5,Math.PI,'#264945','#f1e7c4');
+// University hoarding at the parking entrance, facing the campus.
+for(let x of [-67,-45])box(dark,x,2.2,220,.22,4.4,.22);
+box(0x264945,-56,4.1,220,26,4.2,.35);
+sign('INVERTIS UNIVERSITY',-56,4.8,219.79,25,2.2,Math.PI,'#244a60','#ffffff');
+sign('CAMPUS PARKING',-56,2.9,219.78,18,1.3,Math.PI,'#264945','#f1e7c4');
+obstacles.push({x:-56,z:220,w:26,d:.5});
 for(let side of [-1,1]){
  for(let z=-328;z<=154;z+=8){
   box(red,side*146,1,z,.5,2,.5);
@@ -433,20 +443,88 @@ function blocked(x,z){
  return obstacles.some(o=>Math.abs(x-o.x)<o.w/2+radius&&Math.abs(z-o.z)<o.d/2+radius);
 }
 const map=document.querySelector('#map'),ctx=map.getContext('2d');
+let mapOpen=false;
+// The expanded map is generated here so only src/main.js needs updating.
+const mapStyle=document.createElement('style');
+mapStyle.textContent=`
+#expand-campus-map{pointer-events:auto;cursor:pointer;border:1px solid #bcd4b566;background:#203b38;color:#eaf4e8;border-radius:7px;padding:4px 8px;font:600 11px system-ui}
+#campus-map-dialog{position:fixed;inset:0;z-index:30;background:#102321c9;padding:16px;overflow:auto;color:#edf5e9;font-family:system-ui}
+#campus-map-dialog:not([hidden]){display:grid;place-items:center}
+#campus-map-dialog .map-window{background:#18302f;border:1px solid #6e8e78;border-radius:18px;padding:18px;width:min(960px,96vw);max-height:94vh;overflow:auto;box-shadow:0 14px 50px #0005}
+#campus-map-dialog .map-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+#campus-map-dialog h2{margin:0;font-size:22px}
+#campus-map-dialog button{cursor:pointer;background:#d6ed93;color:#193329;border:0;border-radius:8px;padding:8px 12px;font-weight:700}
+#campus-map-dialog .map-content{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(150px,.7fr);gap:16px;align-items:start}
+#large-campus-map{width:100%;max-height:72vh;object-fit:contain;background:#486746;border-radius:10px}
+#campus-map-dialog ol{padding-left:24px;margin:8px 0;font-size:14px;line-height:1.7}
+#campus-map-dialog .map-note{font-size:12px;color:#b7cbbd}
+@media(max-width:600px){#campus-map-dialog .map-content{grid-template-columns:1fr}#large-campus-map{max-height:54vh}}
+`;
+document.head.append(mapStyle);
+const expandMap=document.createElement('button');
+expandMap.id='expand-campus-map';expandMap.textContent='⛶';expandMap.title='Expand campus map';expandMap.setAttribute('aria-label','Expand campus map');
+document.querySelector('.maphead').append(expandMap);
+const dialog=document.createElement('div');dialog.id='campus-map-dialog';dialog.hidden=true;
+dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label','Campus map');
+dialog.innerHTML='<div class="map-window"><div class="map-title"><h2>Campus map</h2><button id="close-campus-map">Close ×</button></div><div class="map-content"><canvas id="large-campus-map" width="600" height="800"></canvas><div><strong>Buildings & places</strong><ol id="campus-map-legend"></ol><div class="map-note">Layout is approximate. The arrow shows your position.</div></div></div></div>';
+document.body.append(dialog);
+const largeMap=dialog.querySelector('canvas'),largeCtx=largeMap.getContext('2d');
+const mapPlaces=landmarks.filter(b=>!b.label.includes('Wing')).concat([
+ {x:0,z:141,label:'Main Gate'},
+ {x:-37,z:140,label:'Guard Room'},
+ {x:43,z:140,label:'Transport Office'},
+ {x:84,z:130,label:'Bus Stand'},
+ {x:-56,z:237,label:'Campus Parking'},
+ {x:gardenX,z:gardenZ,label:'Circular Garden'}
+]);
+const legend=dialog.querySelector('ol');
+for(const place of mapPlaces){let li=document.createElement('li');li.textContent=place.label;legend.append(li);}
+function setMapOpen(open){
+ mapOpen=open;dialog.hidden=!open;keys.clear();velocity=0;
+ if(open){drawLargeMap();dialog.querySelector('button').focus();}
+ else {expandMap.focus();canvas.focus();}
+}
+expandMap.onclick=()=>setMapOpen(true);
+dialog.querySelector('button').onclick=()=>setMapOpen(false);
+dialog.addEventListener('click',e=>{if(e.target===dialog)setMapOpen(false);});
+window.addEventListener('keydown',e=>{
+ if(mapOpen&&e.code==='Escape'){e.preventDefault();e.stopImmediatePropagation();setMapOpen(false);}
+},true);
+function drawLargeMap(){
+ const c=largeCtx,W=largeMap.width,H=largeMap.height,sc=1.27;
+ const X=x=>W/2+x*sc,Y=z=>430+z*sc;
+ c.fillStyle='#486746';c.fillRect(0,0,W,H);
+ c.fillStyle='#969385';
+ for(const r of roads)c.fillRect(X(r.x-r.w/2),Y(r.z-r.d/2),r.w*sc,r.d*sc);
+ c.fillStyle='#777e72';
+ c.fillRect(X(49),Y(110),70*sc,40*sc);c.fillRect(X(-94),Y(220),76*sc,32*sc);
+ c.fillStyle='#d7b68c';
+ for(const b of landmarks)c.fillRect(X(b.x-b.w/2),Y(b.z-b.d/2),b.w*sc,b.d*sc);
+ c.fillStyle='#83a94e';c.beginPath();c.arc(X(gardenX),Y(gardenZ),7.7*sc,0,Math.PI*2);c.fill();
+ c.font='bold 13px system-ui';c.textAlign='center';c.textBaseline='middle';
+ mapPlaces.forEach((b,i)=>{
+  c.fillStyle='#263e39';c.beginPath();c.arc(X(b.x),Y(b.z),9,0,Math.PI*2);c.fill();
+  c.fillStyle='#e6f4d2';c.fillText(String(i+1),X(b.x),Y(b.z));
+ });
+ c.save();c.translate(X(pos.x),Y(pos.z));c.rotate(heading);
+ c.fillStyle='#e2ff92';c.strokeStyle='#18312a';c.lineWidth=2;
+ c.beginPath();c.moveTo(0,-12);c.lineTo(8,8);c.lineTo(0,4);c.lineTo(-8,8);c.closePath();c.fill();c.stroke();c.restore();
+ c.fillStyle='#e2ff92';c.font='bold 18px system-ui';c.fillText('N ↑',W-35,22);
+}
 function drawMap(){
  const W=map.width,H=map.height, sc=.51, X=x=>W/2+x*sc,Y=z=>H*.55+z*sc;
  ctx.clearRect(0,0,W,H);ctx.fillStyle='#486746';ctx.fillRect(0,0,W,H);
  ctx.fillStyle='#969385';for(let r of roads)ctx.fillRect(X(r.x-r.w/2),Y(r.z-r.d/2),r.w*sc,r.d*sc);
  ctx.fillStyle='#777e72';ctx.fillRect(X(49),Y(110),70*sc,40*sc);ctx.fillRect(X(-94),Y(220),76*sc,32*sc);
  ctx.fillStyle='#d7b68c';for(let b of landmarks)ctx.fillRect(X(b.x-b.w/2),Y(b.z-b.d/2),b.w*sc,b.d*sc);
- 
  ctx.save();ctx.translate(X(pos.x),Y(pos.z));ctx.rotate(heading);
  ctx.fillStyle='#e2ff92';ctx.strokeStyle='#18312a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,-10);ctx.lineTo(7,7);ctx.lineTo(0,4);ctx.lineTo(-7,7);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+ if(mapOpen)drawLargeMap();
 }
 const clock=new THREE.Clock(), target=new THREE.Vector3(),desired=new THREE.Vector3(),dir=new THREE.Vector3();
 function frame(){
  requestAnimationFrame(frame);let dt=Math.min(clock.getDelta(),.05);
- if(started){
+ if(started&&!mapOpen){
   let has=(...ks)=>ks.some(k=>keys.has(k));
   let forward=(has('KeyW','ArrowUp')?1:0)-(has('KeyS','ArrowDown')?1:0);
   let turn=(has('KeyD','ArrowRight')?1:0)-(has('KeyA','ArrowLeft')?1:0);
