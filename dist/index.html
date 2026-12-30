@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Invertis Campus Ride</title>
+<link rel="stylesheet" href="/src/style.css"></head><body>
+<canvas id="world" tabindex="0"></canvas>
+<div class="hud">
+<div class="brand panel"><div class="crest">I</div><div><div class="eyebrow">Bareilly · India</div><div class="name">Campus Ride</div></div></div>
+<div class="loc" id="location">● Main Gate</div>
+<div class="map panel"><div class="maphead"><span class="eyebrow">Campus map</span><span class="north">N ↑</span></div><canvas id="map" width="340" height="310"></canvas></div>
+<div class="bottom"><div class="speed panel"><div class="digits" id="speed">0</div><div class="unit">km/h</div></div><div class="modes panel" id="modes"><button data-mode="walk" class="active"><kbd>1</kbd>Walk</button><button data-mode="bike"><kbd>2</kbd>Bike</button><button data-mode="car"><kbd>3</kbd>Car</button><button data-mode="auto"><kbd>4</kbd>Auto</button></div></div>
+<div class="help panel"><kbd>W A S D</kbd> / arrows &nbsp; Move / steer<br><kbd>Shift</kbd> Boost / run &nbsp; <kbd>C</kbd> Camera<br>Drag mouse to look &nbsp; <kbd>R</kbd> Reset &nbsp; <kbd>H</kbd> Help</div>
+<div class="touch" id="touch"><button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div>
+</div>
+<div class="overlay" id="intro"><div class="intro panel"><div class="eyebrow">Free roam · 3D experience</div><h1>Invertis<br>Campus Ride</h1><p>Explore a stylized recreation of the university grounds. Walk the paths or take a bike, car or auto around campus.</p><button class="action" id="start">Enter campus →</button><div class="small">Inspired by campus photos. Building positions and roads are approximate.</div></div></div>
+<script type="importmap">{"imports":{"three":"/vendor/three.module.js"}}</script>
+<script type="module" src="/src/main.js"></script></body></html>
