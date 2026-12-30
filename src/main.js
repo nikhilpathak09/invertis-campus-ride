@@ -23,7 +23,9 @@ box(lawn,0,-.025,-75,300,.08,530);
 // Approximate campus plan, north towards negative Z. Entrance is on the south edge.
 const roads=[
  {x:0,z:170,w:900,d:18}, // highway
- {x:-20,z:110,w:11,d:120},
+ {x:-20,z:110,w:11,d:132},
+ {x:24,z:126,w:10,d:50},
+ {x:2,z:103,w:55,d:10},
  {x:-75,z:8,w:11,d:100},
  {x:-45,z:57,w:65,d:10},
  {x:15,z:0,w:185,d:10},
@@ -160,15 +162,21 @@ block(81,-163,30,22,18,'Faculty Apartments');
 entranceBlock(-57,-107,24,17,16,'Skill Centre','red');
 courtyard(-23,-273);
 block(28,-273,24,20,14,'University Block');
-// Entrance monument sits beside the approach, leaving the lane open.
-box(trim,13,2.8,151,27,5.6,1.7,0,true);
-box(0xd4d6cf,13,2.9,152,24,4.3,.2);
-for(let x=2;x<25;x+=2)for(let y=1.4;y<4.6;y+=1.1){
- box(0xb6bcb8,x,y,152.14,1.6,.04,.04);
+// Main entrance: a central university sign with open lanes on either side.
+box(trim,0,2.8,151,21,5.6,1.7,0,true);
+box(0xd4d6cf,0,2.9,152,18.5,4.3,.2);
+for(let x=-8.5;x<9;x+=1.2)for(let y=1.2;y<4.8;y+=.8){
+ box(0xb6bcb8,x,y,152.14,1.1,.035,.04);
 }
-sign('INVERTIS UNIVERSITY',13,2.9,152.25,22,2.5,0,'#d4d6cf','#293f50');
-box(0x648a47,13,.35,153.2,28,.65,1.4);
-obstacles.push({x:13,z:151,w:28,d:4});
+sign('INVERTIS UNIVERSITY',0,2.9,152.25,18,2.5,0,'#d4d6cf','#293f50');
+box(0x648a47,0,.35,153.2,22,.65,1.4);
+obstacles.push({x:0,z:151,w:22,d:4});
+// Low gateposts frame the entrance without blocking the approach.
+for(let x of [-29,29]){
+ box(cream,x,1.7,150,1.7,3.4,1.7,0,true);
+ box(trim,x,3.5,150,2.1,.35,2.1);
+ obstacles.push({x,z:150,w:2,d:2});
+}
 for(let side of [-1,1]){
  for(let z=-328;z<=154;z+=8){
   box(red,side*146,1,z,.5,2,.5);
@@ -187,7 +195,7 @@ function tree(x,z){
 for(let i=0;i<750;i++){
  let x=(rand()-.5)*282,z=-328+rand()*480;
  if(inRoad(x,z,5)||landmarks.some(b=>Math.abs(x-b.x)<b.w/2+5&&Math.abs(z-b.z)<b.d/2+6))continue;
- if(z>140&&x>-35&&x<30)continue;
+ if(z>135&&x>-35&&x<35)continue;
  tree(x,z);
 }
 // Palms along the library approach and landscaped entrances.
@@ -290,7 +298,7 @@ models.auto=new THREE.Group();
  part(p,ballGeo,0xffe8ac,0,.92,-1.13,.16,.16,.1);
 }
 Object.values(models).forEach(m=>scene.add(m));
-let mode='walk',pos=new THREE.Vector3(-20,0,144),heading=0,velocity=0,orbit=0,pitch=.33,first=false,started=false,drag=false,lastX=0,lastY=0;
+let mode='walk',pos=new THREE.Vector3(-20,0,176),heading=.4,velocity=0,orbit=0,pitch=.33,first=false,started=false,drag=false,lastX=0,lastY=0;
 let keys=new Set(), cameraHelp=true;
 function selectMode(m){
  if(!models[m])return;
@@ -301,7 +309,7 @@ function selectMode(m){
 selectMode('walk');
 document.querySelector('#modes').addEventListener('click',e=>{let b=e.target.closest('[data-mode]');if(b)selectMode(b.dataset.mode)});
 document.querySelector('#start').onclick=()=>{started=true;document.querySelector('#intro').hidden=true;canvas.focus()};
-function reset(){pos.set(-20,0,144);heading=0;velocity=0;orbit=0;pitch=.33;first=false;}
+function reset(){pos.set(-20,0,176);heading=.4;velocity=0;orbit=0;pitch=.33;first=false;}
 window.addEventListener('keydown',e=>{
  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
  if(!started){if(e.code==='Enter')document.querySelector('#start').click();return;}
@@ -384,4 +392,4 @@ function frame(){
  drawMap();renderer.render(scene,camera);
 }
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
-camera.position.set(-20,5,152);frame();
+camera.position.set(-22,5,184);frame();
