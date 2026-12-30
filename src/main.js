@@ -20,6 +20,7 @@ function mesh(geo,c,parent=scene){let m=new THREE.Mesh(geo,mat(c));parent.add(m)
 const grass=0x789b53, lawn=0x87a95d, road=0x66686a, curb=0xd3c5af, cream=0xe9d4b1, red=0xa84d3b, trim=0xf2dfc1, glass=0x436878, dark=0x34484e;
 box(grass,0,-.52,0,1800,1,1800);
 box(lawn,0,-.025,-75,300,.08,530);
+box(lawn,-35,-.025,231,150,.08,65);
 // Approximate campus plan, north towards negative Z. Entrance is on the south edge.
 const roads=[
  {x:0,z:195,w:900,d:16}, // public road outside campus
@@ -32,9 +33,11 @@ const roads=[
  {x:-45,z:113,w:52,d:8}, // in front of Admin Office
  {x:-49,z:78,w:8,d:64}, // AB-5 approach before Admin
  {x:-2,z:96,w:8,d:38}, // side of E-Library entrance
- {x:31,z:77,w:66,d:8}, // left of E-Library, towards AB-2
- {x:65,z:91,w:8,d:30},
- {x:78,z:104,w:34,d:8}, // AB-2 approach
+ {x:41,z:80,w:90,d:8}, // left of E-Library, towards AB-2
+ {x:85,z:90,w:8,d:38}, // AB-2 straight ahead
+ {x:54,z:124,w:48,d:9}, // bus stand access
+ {x:0,z:218,w:13,d:46}, // crossing to the opposite parking
+ {x:-25,z:224,w:50,d:9},
  {x:-75,z:8,w:11,d:100},
  {x:-45,z:57,w:65,d:10},
  {x:15,z:0,w:185,d:10},
@@ -196,7 +199,7 @@ for(let i=0;i<18;i++){
 }
 obstacles.push({x:gardenX,z:gardenZ,w:11,d:11});
 // AB-2 is reached along the side of E-Library.
-courtyard(89,69);
+courtyard(85,49);
 entranceBlock(-49,36,28,18,16,'Computer Centre AB-5','red');
 block(8,25,30,20,16,'M Block');
 entranceBlock(88,15,28,20,12,'Annapurna');
@@ -228,6 +231,48 @@ function gateOffice(x,z,label){
 }
 gateOffice(-37,140,'GUARD ROOM');
 gateOffice(43,140,'TRANSPORT OFFICE');
+// Landscaped greenery behind the university sign.
+box(curb,0,.15,131,16,.25,10);
+box(0x83a94e,0,.32,131,15.4,.18,9.4);
+for(let x=-6.5;x<=6.5;x+=1.4){
+ stamp(ballGeo,0x60863c,x,.72,127, .8,.43,.65);
+ stamp(ballGeo,0x60863c,x,.72,135, .8,.43,.65);
+}
+obstacles.push({x:0,z:131,w:16,d:10});
+// Bus stand beside Transport Office, east of E-Library.
+const busLot={x:84,z:130,w:70,d:40};
+box(curb,busLot.x,.08,busLot.z,72,.12,42);
+box(road,busLot.x,.16,busLot.z,busLot.w,.10,busLot.d);
+for(let row=0;row<3;row++)for(let col=0;col<9;col++){
+ let x=53+col*7.6,z=117+row*12;
+ // Painted bay and a parked yellow university bus, facing south.
+ box(0xd9cc9e,x-2.1,.225,z,.12,.015,10);
+ box(0xe4b62e,x,1.65,z,2.45,2.25,9.1,0,true);
+ box(0x334e58,x,2.23,z,2.49,.95,8.55);
+ box(0xeac13d,x,2.85,z,2.5,.25,9.2);
+ box(0x30454e,x,2.15,z+4.58,2.15,1.05,.1);
+ for(let dz=-3.5;dz<=3.5;dz+=1.15){
+  for(let side of [-1,1])box(0xe4b62e,x+side*1.26,2.23,z+dz,.08,1.05,.10);
+ }
+ for(let side of [-1,1])for(let dz of [-2.9,2.9])
+  stamp(cylGeo,0x252a29,x+side*1.17,.62,z+dz,.49,.22,.49,0,0,Math.PI/2);
+ obstacles.push({x,z,w:2.6,d:9.3});
+}
+sign('BUS STAND',84,4.5,109,10,1.8,Math.PI,'#264945','#f1e7c4');
+// Student parking across the public road.
+box(curb,-56,.07,237,78,.12,34);
+box(road,-56,.14,237,76,.10,32);
+for(let row=0;row<2;row++)for(let col=0;col<22;col++){
+ let x=-91+col*3.25,z=228+row*17;
+ box(0xe4d6ad,x-1.5,.20,z,.1,.015,5.5);
+ if(col%3===0)continue;
+ let color=[0x52798a,0xd6d9d5,0x8c4b3c,0x69736d][(col+row)%4];
+ box(color,x,.7,z,1.7,.65,3.8,0,true);
+ box(glass,x,1.23,z,1.45,.55,1.9);
+ box(color,x,1.53,z,1.5,.12,1.8);
+ obstacles.push({x,z,w:1.8,d:4});
+}
+sign('CAMPUS PARKING',-56,2.8,220,10,1.5,Math.PI,'#264945','#f1e7c4');
 for(let side of [-1,1]){
  for(let z=-328;z<=154;z+=8){
   box(red,side*146,1,z,.5,2,.5);
@@ -247,6 +292,7 @@ for(let i=0;i<750;i++){
  let x=(rand()-.5)*282,z=-328+rand()*480;
  if(inRoad(x,z,5)||landmarks.some(b=>Math.abs(x-b.x)<b.w/2+5&&Math.abs(z-b.z)<b.d/2+6))continue;
  if(z>132&&x>-45&&x<50)continue;
+ if(x>46&&x<123&&z>107&&z<154)continue;
  if(obstacles.some(o=>Math.abs(x-o.x)<o.w/2+3&&Math.abs(z-o.z)<o.d/2+3))continue;
  tree(x,z);
 }
@@ -383,14 +429,15 @@ document.querySelectorAll('[data-key]').forEach(b=>{
 });
 function blocked(x,z){
  let radius=mode==='walk'?.36:mode==='bike'?.7:1.05;
- if(x<-143||x>143||z<-330||z>200)return true;
+ if(x<-143||x>143||z<-330||z>253)return true;
  return obstacles.some(o=>Math.abs(x-o.x)<o.w/2+radius&&Math.abs(z-o.z)<o.d/2+radius);
 }
 const map=document.querySelector('#map'),ctx=map.getContext('2d');
 function drawMap(){
- const W=map.width,H=map.height, sc=.61, X=x=>W/2+x*sc,Y=z=>H*.64+z*sc;
+ const W=map.width,H=map.height, sc=.51, X=x=>W/2+x*sc,Y=z=>H*.55+z*sc;
  ctx.clearRect(0,0,W,H);ctx.fillStyle='#486746';ctx.fillRect(0,0,W,H);
  ctx.fillStyle='#969385';for(let r of roads)ctx.fillRect(X(r.x-r.w/2),Y(r.z-r.d/2),r.w*sc,r.d*sc);
+ ctx.fillStyle='#777e72';ctx.fillRect(X(49),Y(110),70*sc,40*sc);ctx.fillRect(X(-94),Y(220),76*sc,32*sc);
  ctx.fillStyle='#d7b68c';for(let b of landmarks)ctx.fillRect(X(b.x-b.w/2),Y(b.z-b.d/2),b.w*sc,b.d*sc);
  
  ctx.save();ctx.translate(X(pos.x),Y(pos.z));ctx.rotate(heading);
