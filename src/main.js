@@ -26,6 +26,9 @@ const roads=[
  {x:-20,z:110,w:11,d:132},
  {x:24,z:126,w:10,d:50},
  {x:2,z:103,w:55,d:10},
+ {x:34,z:90,w:10,d:36},
+ {x:60,z:104,w:60,d:8},
+ {x:55,z:94,w:10,d:22},
  {x:-75,z:8,w:11,d:100},
  {x:-45,z:57,w:65,d:10},
  {x:15,z:0,w:185,d:10},
@@ -147,20 +150,57 @@ function angledBlock(x,z,r,h,label){
   }
  }
 }
-// Front precinct and the named buildings visible in the references.
-entranceBlock(49,112,32,20,12,'Library','dome');
-entranceBlock(-58,91,26,18,16,'Admin Block','red');
+// Rotate a complete facade and its collision bounds around its center.
+function faceBuilding(x,z,w,d,h,label,angle,kind='glass'){
+ const counts=new Map([...batches].map(([key,b])=>[key,b.matrices.length]));
+ const childCount=scene.children.length, obstacleCount=obstacles.length, landmarkCount=landmarks.length;
+ entranceBlock(x,z,w,d,h,label,kind);
+ const transform=new THREE.Matrix4().makeTranslation(x,0,z)
+  .multiply(new THREE.Matrix4().makeRotationY(angle))
+  .multiply(new THREE.Matrix4().makeTranslation(-x,0,-z));
+ for(const [key,b] of batches){
+  for(let i=counts.get(key)||0;i<b.matrices.length;i++)b.matrices[i].premultiply(transform);
+ }
+ for(let i=childCount;i<scene.children.length;i++)scene.children[i].applyMatrix4(transform);
+ for(let i=obstacleCount;i<obstacles.length;i++){
+  const o=obstacles[i],v=new THREE.Vector3(o.x,0,o.z).applyMatrix4(transform);
+  o.x=v.x;o.z=v.z;
+  if(Math.abs(Math.sin(angle))>.99)[o.w,o.d]=[o.d,o.w];
+ }
+ for(let i=landmarkCount;i<landmarks.length;i++){
+  const o=landmarks[i],v=new THREE.Vector3(o.x,0,o.z).applyMatrix4(transform);
+  o.x=v.x;o.z=v.z;
+  if(Math.abs(Math.sin(angle))>.99)[o.w,o.d]=[o.d,o.w];
+ }
+}
+// Looking into campus from the road: Admin on the left, E-Library on the right.
+faceBuilding(-61,96,22,14,12,'Admin Office',Math.PI/2,'red');
+faceBuilding(15,96,24,14,12,'E-Library',-Math.PI/2,'glass');
+// The circular garden between the facing entrances.
+const gardenX=-24,gardenZ=96;
+stamp(cylGeo,road,gardenX,.12,gardenZ,18,.10,18);
+stamp(cylGeo,red,gardenX,.23,gardenZ,7.7,.22,7.7);
+stamp(cylGeo,0x80a64f,gardenX,.37,gardenZ,7.3,.15,7.3);
+stamp(cylGeo,0x597f38,gardenX,.62,gardenZ,4.8,.5,4.8);
+stamp(cylGeo,0x83a94e,gardenX,.91,gardenZ,4.2,.18,4.2);
+for(let i=0;i<18;i++){
+ let a=i*Math.PI*2/18;
+ stamp(ballGeo,0x638d40,gardenX+Math.cos(a)*6.1,.65,gardenZ+Math.sin(a)*6.1,.85,.43,.85);
+}
+obstacles.push({x:gardenX,z:gardenZ,w:11,d:11});
+// AB-2 is reached along the side of E-Library.
+courtyard(89,69);
 entranceBlock(-49,36,28,18,16,'Computer Centre AB-5','red');
 block(8,25,30,20,16,'M Block');
-entranceBlock(88,45,28,20,12,'Annapurna');
-entranceBlock(87,-17,28,22,16,'AB-4','red');
+entranceBlock(88,15,28,20,12,'Annapurna');
+entranceBlock(87,-50,28,22,16,'AB-4','red');
 block(11,-94,36,23,12,'Auditorium');
 angledBlock(-39,-147,12,14,'Faculty Block A');
 angledBlock(-2,-163,12,14,'Faculty Block B');
 angledBlock(32,-155,12,14,'Faculty Block C');
 block(81,-163,30,22,18,'Faculty Apartments');
 entranceBlock(-57,-107,24,17,16,'Skill Centre','red');
-courtyard(-23,-273);
+block(-23,-273,36,20,16,'Academic Block');
 block(28,-273,24,20,14,'University Block');
 // Main entrance: a central university sign with open lanes on either side.
 box(trim,0,2.8,151,21,5.6,1.7,0,true);
@@ -171,12 +211,16 @@ for(let x=-8.5;x<9;x+=1.2)for(let y=1.2;y<4.8;y+=.8){
 sign('INVERTIS UNIVERSITY',0,2.9,152.25,18,2.5,0,'#d4d6cf','#293f50');
 box(0x648a47,0,.35,153.2,22,.65,1.4);
 obstacles.push({x:0,z:151,w:22,d:4});
-// Low gateposts frame the entrance without blocking the approach.
-for(let x of [-29,29]){
- box(cream,x,1.7,150,1.7,3.4,1.7,0,true);
- box(trim,x,3.5,150,2.1,.35,2.1);
- obstacles.push({x,z:150,w:2,d:2});
+// Guard room on the student side, Transport Office on the bus side.
+function gateOffice(x,z,label){
+ box(cream,x,1.9,z,8,3.8,7,0,true);
+ box(trim,x,3.9,z,9,.45,8,0,true);
+ box(glass,x,2,z+3.54,3.8,1.9,.12);
+ sign(label,x,3.2,z+3.65,6.5,.9,0,'#e9d4b1','#71352a');
+ obstacles.push({x,z,w:8,d:7});
 }
+gateOffice(-37,150,'GUARD ROOM');
+gateOffice(37,150,'TRANSPORT OFFICE');
 for(let side of [-1,1]){
  for(let z=-328;z<=154;z+=8){
   box(red,side*146,1,z,.5,2,.5);
