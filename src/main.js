@@ -22,19 +22,25 @@ box(grass,0,-.52,0,1800,1,1800);
 box(lawn,0,-.025,-75,300,.08,530);
 // Approximate campus plan, north towards negative Z. Entrance is on the south edge.
 const roads=[
- {x:0,z:170,w:900,d:18}, // highway
- {x:-20,z:110,w:11,d:132},
- {x:24,z:126,w:10,d:50},
- {x:2,z:103,w:55,d:10},
- {x:34,z:90,w:10,d:36},
- {x:60,z:104,w:60,d:8},
- {x:55,z:94,w:10,d:22},
+ {x:0,z:195,w:900,d:16}, // public road outside campus
+ {x:0,z:169,w:17,d:42}, // one common approach
+ {x:0,z:150,w:58,d:10}, // split only at the gate
+ {x:-20,z:123,w:10,d:42}, // student gate
+ {x:30,z:124,w:10,d:42}, // bus gate
+ {x:3,z:119,w:53,d:9}, // connection to the entrance garden
+ {x:-24,z:103,w:10,d:32},
+ {x:-45,z:113,w:52,d:8}, // in front of Admin Office
+ {x:-49,z:78,w:8,d:64}, // AB-5 approach before Admin
+ {x:-2,z:96,w:8,d:38}, // side of E-Library entrance
+ {x:31,z:77,w:66,d:8}, // left of E-Library, towards AB-2
+ {x:65,z:91,w:8,d:30},
+ {x:78,z:104,w:34,d:8}, // AB-2 approach
  {x:-75,z:8,w:11,d:100},
  {x:-45,z:57,w:65,d:10},
  {x:15,z:0,w:185,d:10},
  {x:-23,z:-201,w:10,d:40},
  {x:-23,z:-90,w:10,d:195},
- {x:55,z:-20,w:10,d:210},
+ {x:55,z:-20,w:10,d:190},
  {x:15,z:-120,w:90,d:10},
  {x:20,z:-215,w:115,d:10},
  {x:65,z:-257,w:10,d:90},
@@ -178,11 +184,12 @@ faceBuilding(-61,96,22,14,12,'Admin Office',Math.PI/2,'red');
 faceBuilding(15,96,24,14,12,'E-Library',-Math.PI/2,'glass');
 // The circular garden between the facing entrances.
 const gardenX=-24,gardenZ=96;
-stamp(cylGeo,road,gardenX,.12,gardenZ,18,.10,18);
-stamp(cylGeo,red,gardenX,.23,gardenZ,7.7,.22,7.7);
-stamp(cylGeo,0x80a64f,gardenX,.37,gardenZ,7.3,.15,7.3);
-stamp(cylGeo,0x597f38,gardenX,.62,gardenZ,4.8,.5,4.8);
-stamp(cylGeo,0x83a94e,gardenX,.91,gardenZ,4.2,.18,4.2);
+const roundGeo=new THREE.CylinderGeometry(1,1,1,64);
+stamp(roundGeo,road,gardenX,.12,gardenZ,18,.10,18);
+stamp(roundGeo,red,gardenX,.23,gardenZ,7.7,.22,7.7);
+stamp(roundGeo,0x80a64f,gardenX,.37,gardenZ,7.3,.15,7.3);
+stamp(roundGeo,0x597f38,gardenX,.62,gardenZ,4.8,.5,4.8);
+stamp(roundGeo,0x83a94e,gardenX,.91,gardenZ,4.2,.18,4.2);
 for(let i=0;i<18;i++){
  let a=i*Math.PI*2/18;
  stamp(ballGeo,0x638d40,gardenX+Math.cos(a)*6.1,.65,gardenZ+Math.sin(a)*6.1,.85,.43,.85);
@@ -203,14 +210,14 @@ entranceBlock(-57,-107,24,17,16,'Skill Centre','red');
 block(-23,-273,36,20,16,'Academic Block');
 block(28,-273,24,20,14,'University Block');
 // Main entrance: a central university sign with open lanes on either side.
-box(trim,0,2.8,151,21,5.6,1.7,0,true);
-box(0xd4d6cf,0,2.9,152,18.5,4.3,.2);
+box(trim,0,2.8,141,21,5.6,1.7,0,true);
+box(0xd4d6cf,0,2.9,142,18.5,4.3,.2);
 for(let x=-8.5;x<9;x+=1.2)for(let y=1.2;y<4.8;y+=.8){
- box(0xb6bcb8,x,y,152.14,1.1,.035,.04);
+ box(0xb6bcb8,x,y,142.14,1.1,.035,.04);
 }
-sign('INVERTIS UNIVERSITY',0,2.9,152.25,18,2.5,0,'#d4d6cf','#293f50');
-box(0x648a47,0,.35,153.2,22,.65,1.4);
-obstacles.push({x:0,z:151,w:22,d:4});
+sign('INVERTIS UNIVERSITY',0,2.9,142.25,18,2.5,0,'#d4d6cf','#293f50');
+box(0x648a47,0,.35,143.2,22,.65,1.4);
+obstacles.push({x:0,z:141,w:22,d:4});
 // Guard room on the student side, Transport Office on the bus side.
 function gateOffice(x,z,label){
  box(cream,x,1.9,z,8,3.8,7,0,true);
@@ -219,8 +226,8 @@ function gateOffice(x,z,label){
  sign(label,x,3.2,z+3.65,6.5,.9,0,'#e9d4b1','#71352a');
  obstacles.push({x,z,w:8,d:7});
 }
-gateOffice(-37,150,'GUARD ROOM');
-gateOffice(37,150,'TRANSPORT OFFICE');
+gateOffice(-37,140,'GUARD ROOM');
+gateOffice(43,140,'TRANSPORT OFFICE');
 for(let side of [-1,1]){
  for(let z=-328;z<=154;z+=8){
   box(red,side*146,1,z,.5,2,.5);
@@ -239,7 +246,8 @@ function tree(x,z){
 for(let i=0;i<750;i++){
  let x=(rand()-.5)*282,z=-328+rand()*480;
  if(inRoad(x,z,5)||landmarks.some(b=>Math.abs(x-b.x)<b.w/2+5&&Math.abs(z-b.z)<b.d/2+6))continue;
- if(z>135&&x>-35&&x<35)continue;
+ if(z>132&&x>-45&&x<50)continue;
+ if(obstacles.some(o=>Math.abs(x-o.x)<o.w/2+3&&Math.abs(z-o.z)<o.d/2+3))continue;
  tree(x,z);
 }
 // Palms along the library approach and landscaped entrances.
@@ -342,7 +350,7 @@ models.auto=new THREE.Group();
  part(p,ballGeo,0xffe8ac,0,.92,-1.13,.16,.16,.1);
 }
 Object.values(models).forEach(m=>scene.add(m));
-let mode='walk',pos=new THREE.Vector3(-20,0,176),heading=.4,velocity=0,orbit=0,pitch=.33,first=false,started=false,drag=false,lastX=0,lastY=0;
+let mode='walk',pos=new THREE.Vector3(0,0,185),heading=0,velocity=0,orbit=0,pitch=.33,first=false,started=false,drag=false,lastX=0,lastY=0;
 let keys=new Set(), cameraHelp=true;
 function selectMode(m){
  if(!models[m])return;
@@ -353,7 +361,7 @@ function selectMode(m){
 selectMode('walk');
 document.querySelector('#modes').addEventListener('click',e=>{let b=e.target.closest('[data-mode]');if(b)selectMode(b.dataset.mode)});
 document.querySelector('#start').onclick=()=>{started=true;document.querySelector('#intro').hidden=true;canvas.focus()};
-function reset(){pos.set(-20,0,176);heading=.4;velocity=0;orbit=0;pitch=.33;first=false;}
+function reset(){pos.set(0,0,185);heading=0;velocity=0;orbit=0;pitch=.33;first=false;}
 window.addEventListener('keydown',e=>{
  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
  if(!started){if(e.code==='Enter')document.querySelector('#start').click();return;}
@@ -375,7 +383,7 @@ document.querySelectorAll('[data-key]').forEach(b=>{
 });
 function blocked(x,z){
  let radius=mode==='walk'?.36:mode==='bike'?.7:1.05;
- if(x<-143||x>143||z<-330||z>178)return true;
+ if(x<-143||x>143||z<-330||z>200)return true;
  return obstacles.some(o=>Math.abs(x-o.x)<o.w/2+radius&&Math.abs(z-o.z)<o.d/2+radius);
 }
 const map=document.querySelector('#map'),ctx=map.getContext('2d');
@@ -436,4 +444,4 @@ function frame(){
  drawMap();renderer.render(scene,camera);
 }
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
-camera.position.set(-22,5,184);frame();
+camera.position.set(0,5,193);frame();
