@@ -43,6 +43,8 @@ const roads=[
  {x:55,z:63,w:8,d:38}, // turn north from E-Library towards AB-2
  {x:61,z:49,w:16,d:8}, // AB-2 west-facing entrance
  {x:54,z:124,w:48,d:9}, // bus stand access
+ {x:22,z:180,w:40,d:5}, // outside approach to the ATM
+ {x:39,z:175,w:5,d:12}, // ATM forecourt
  {x:0,z:218,w:13,d:46}, // crossing to the opposite parking
  {x:-25,z:224,w:50,d:9},
  {x:-75,z:8,w:11,d:100},
@@ -330,13 +332,33 @@ function seatedGuard(x,z){
  }
 }
 function gateOffice(x,z,label,guardRoom=false){
- // Open front and side doorway keep the room and furnishings visible.
+ // The front faces the gate after the office is rotated.
  box(curb,x,.12,z,8.5,.22,7.5);
  box(cream,x,1.9,z-3.4,8,3.8,.2,0,true);
  box(cream,x+3.9,1.9,z,.2,3.8,7,0,true);
- box(cream,x-3.9,1.9,z-1.5,.2,3.8,4,0,true);
- box(cream,x,0.48,z+3.4,8,.72,.2);
- for(const dx of [-3.85,0,3.85])box(trim,x+dx,2.15,z+3.4,.15,3.1,.18);
+ box(cream,x-3.9,1.9,z,.2,3.8,7,0,true);
+ if(guardRoom){
+  // Leave a 1.6 m doorway facing the student gate.
+  for(const side of [-1,1]){
+   box(cream,x+side*2.4,.48,z+3.4,3.2,.72,.2);
+   obstacles.push({x:x+side*2.4,z:z+3.4,w:3.2,d:.2});
+  }
+  for(const dx of [-3.85,-.8,.8,3.85])box(trim,x+dx,2.15,z+3.4,.15,3.1,.18);
+  // Small steel wicket, swung inward to keep the doorway clear.
+  const hingeX=x-.8,hingeZ=z+3.4,a=85*Math.PI/180;
+  for(const u of [0,1.55]){
+   box(steel,hingeX+Math.cos(a)*u,1.35,hingeZ-Math.sin(a)*u,.09,2.35,.09);
+  }
+  for(const y of [.25,1.35,2.48]){
+   box(steel,hingeX+Math.cos(a)*.775,y,hingeZ-Math.sin(a)*.775,1.55,.10,.10,a);
+  }
+  for(let u=.25;u<1.5;u+=.25){
+   box(steelEdge,hingeX+Math.cos(a)*u,1.35,hingeZ-Math.sin(a)*u,.055,2.2,.055);
+  }
+ }else{
+  box(cream,x,.48,z+3.4,8,.72,.2);
+  for(const dx of [-3.85,0,3.85])box(trim,x+dx,2.15,z+3.4,.15,3.1,.18);
+ }
  box(trim,x,3.9,z,9,.45,8,0,true);
  box(0x264945,x,3.55,z+3.65,8,.65,.2);
  sign(label,x,3.55,z+3.77,7.7,.60,0,'#264945','#f1e7c4');
@@ -361,11 +383,58 @@ function gateOffice(x,z,label,guardRoom=false){
   for(const side of [-1,1])box(0x647f71,sx+side*.48,.73,z-.35,.91,.18,.82);
  }
 }
-// Offices touch the road-side gate pillars.
-gateOffice(-19.5,164,'GUARD ROOM',true);
-gateOffice(24.5,164,'TRANSPORT OFFICE');
+// Reverse both offices so their fronts face the campus gates.
+rotateStructure(-19.5,164,Math.PI,()=>gateOffice(-19.5,164,'GUARD ROOM',true));
+rotateStructure(24.5,164,Math.PI,()=>gateOffice(24.5,164,'TRANSPORT OFFICE'));
 box(cream,-15,1.5,160,1,3,1.8,0,true);
 box(cream,20,1.5,160,1,3,1.8,0,true);
+// Fill the spaces between the university board and the gate pillars.
+function entranceLink(x1,z1,x2,z2){
+ const dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz),angle=Math.atan2(dx,dz);
+ const x=(x1+x2)/2,z=(z1+z2)/2;
+ box(cream,x,.57,z,.48,1.1,len,angle,true);
+ box(trim,x,1.14,z,.58,.16,len,angle);
+ for(const y of [1.48,2.16])box(steel,x,y,z,.11,.11,len,angle);
+ const n=Math.ceil(len/.55);
+ for(let i=0;i<=n;i++){
+  const px=x1+dx*i/n,pz=z1+dz*i/n;
+  box(steelEdge,px,1.65,pz,.075,1.15,.075);
+  obstacles.push({x:px,z:pz,w:.7,d:.7});
+ }
+}
+entranceLink(-10.5,141,-15,148.85);
+entranceLink(10.5,141,20,148.85);
+// ATM kiosk outside the campus, beside the Transport Office.
+function atmKiosk(x,z){
+ box(curb,x,.12,z,5.6,.22,5.6);
+ box(cream,x,1.65,z-2.1,4.6,3.2,.2,0,true);
+ for(const side of [-1,1]){
+  box(cream,x+side*2.2,1.65,z,.2,3.2,4.3,0,true);
+  box(glass,x+side*2.08,1.8,z,.08,2.3,3.4);
+  box(steel,x+side*1.12,1.55,z+2.1,.16,3,.16);
+ }
+ box(0x244a60,x,3.3,z,5.1,.34,4.9,0,true);
+ box(0x244a60,x,3.06,z+2.3,4.7,.55,.18);
+ sign('INVERTIS ATM',x,3.06,z+2.41,4.4,.52,0,'#244a60','#ffffff');
+ box(0x657b80,x,1.25,z-1.48,1.45,2.3,.75);
+ box(0x203b43,x,1.8,z-1.08,1,.66,.12);
+ box(0x64a7a5,x,1.85,z-1.01,.74,.39,.03);
+ box(steel,x,1.27,z-1.02,.88,.10,.25);
+ // Steel-framed entrance gate is open inward.
+ const a=80*Math.PI/180,hx=x-1.12,hz=z+2.1;
+ for(const u of [0,2.15]){
+  box(steel,hx+Math.cos(a)*u,1.5,hz-Math.sin(a)*u,.1,2.8,.1);
+ }
+ for(const y of [.25,1.5,2.85]){
+  box(steel,hx+Math.cos(a)*1.075,y,hz-Math.sin(a)*1.075,2.15,.10,.10,a);
+ }
+ for(let u=.3;u<2;u+=.3){
+  box(steelEdge,hx+Math.cos(a)*u,1.5,hz-Math.sin(a)*u,.055,2.55,.055);
+ }
+ obstacles.push({x,z:z-2.1,w:4.6,d:.3},{x:x-2.2,z,w:.3,d:4.3},{x:x+2.2,z,w:.3,d:4.3});
+ landmarks.push({x,z,w:4.6,d:4.3,label:'ATM'});
+}
+atmKiosk(39,169);
 // Landscaped greenery behind the university sign.
 box(curb,0,.15,131,16,.25,10);
 box(0x83a94e,0,.32,131,15.4,.18,9.4);
