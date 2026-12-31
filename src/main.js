@@ -43,9 +43,8 @@ const roads=[
  {x:55,z:63,w:8,d:38}, // turn north from E-Library towards AB-2
  {x:61,z:49,w:16,d:8}, // AB-2 west-facing entrance
  {x:54,z:124,w:48,d:9}, // bus stand access
- {x:-43,z:141,w:38,d:5}, // Club 5500 access from student entry
- {x:-60,z:121,w:5,d:21}, // onward road to the Admin / AB-5 route
- {x:-57,z:128,w:8,d:5}, // covered parking access
+ {x:-102,z:110,w:64,d:6}, // Club 5500 exit towards the road behind Admin
+ {x:3,z:132,w:47,d:22}, // paved area between the entrance lanes
  {x:0,z:218,w:13,d:46}, // crossing to the opposite parking
  {x:-25,z:224,w:50,d:9},
  {x:-75,z:8,w:11,d:100},
@@ -266,7 +265,7 @@ for(let x=-8.5;x<9;x+=1.2)for(let y=1.2;y<4.8;y+=.8){
  box(0xb6bcb8,x,y,142.14,1.1,.035,.04);
 }
 sign('INVERTIS UNIVERSITY',0,2.9,142.25,18,2.5,0,'#d4d6cf','#293f50');
-box(0x648a47,0,.35,143.2,22,.65,1.4);
+
 obstacles.push({x:0,z:141,w:22,d:4});
 // Open steel gate leaves run along the sides of each lane.
 const steel=0x45565b,steelEdge=0x73868b,uniform=0x192329,skin=0xae7958;
@@ -336,40 +335,32 @@ function seatedGuard(x,z){
 function gateOffice(x,z,label,guardRoom=false){
  // The front faces the gate after the office is rotated.
  box(curb,x,.12,z,8.5,.22,7.5);
- box(cream,x,1.9,z-3.4,8,3.8,.2,0,true);
  box(cream,x+3.9,1.9,z,.2,3.8,7,0,true);
  box(cream,x-3.9,1.9,z,.2,3.8,7,0,true);
  if(guardRoom){
-  // Leave a 1.6 m doorway facing the student gate.
+  // Road-facing wall is closed, with windows.
+  box(cream,x,.48,z+3.4,8,.72,.2);
   for(const side of [-1,1]){
-   box(cream,x+side*2.4,.48,z+3.4,3.2,.72,.2);
-   obstacles.push({x:x+side*2.4,z:z+3.4,w:3.2,d:.2});
+   box(glass,x+side*1.9,2.05,z+3.4,3.5,2.15,.12);
+   box(steelEdge,x+side*1.9,2.05,z+3.49,.08,2.15,.08);
+   box(steelEdge,x+side*1.9,2.1,z+3.49,3.5,.08,.08);
   }
-  // Closed window panels flank the single entrance.
+  // Gate-facing wall has one central doorway.
   for(const side of [-1,1]){
-   box(glass,x+side*2.4,2.05,z+3.4,2.9,2.15,.12);
-   box(steelEdge,x+side*2.4,2.05,z+3.49,.08,2.15,.08);
-   box(steelEdge,x+side*2.4,2.1,z+3.49,2.9,.08,.08);
+   box(cream,x+side*2.4,1.9,z-3.4,3.2,3.8,.2,0,true);
+   box(glass,x+side*2.4,2.05,z-3.53,2.55,2.05,.12);
+   obstacles.push({x:x+side*2.4,z:z-3.4,w:3.2,d:.3});
   }
-  for(const dx of [-3.85,-.8,.8,3.85])box(trim,x+dx,2.15,z+3.4,.15,3.1,.18);
-  // Road-facing exterior is a finished wall with windows and signage.
-  for(const dx of [-2.35,2.35]){
-   box(trim,x+dx,1.9,z-3.53,2.6,2.15,.16);
-   box(glass,x+dx,1.9,z-3.63,2.3,1.85,.10);
-   box(steelEdge,x+dx,1.9,z-3.70,.09,1.85,.08);
-  }
-  // Small steel wicket, swung inward to keep the doorway clear.
-  const hingeX=x-.8,hingeZ=z+3.4,a=85*Math.PI/180;
-  for(const u of [0,1.55]){
+  for(const dx of [-.8,.8])box(trim,x+dx,1.6,z-3.4,.15,3.2,.2);
+  const hingeX=x-.8,hingeZ=z-3.4,a=-85*Math.PI/180;
+  for(const u of [0,1.55])
    box(steel,hingeX+Math.cos(a)*u,1.35,hingeZ-Math.sin(a)*u,.09,2.35,.09);
-  }
-  for(const y of [.25,1.35,2.48]){
+  for(const y of [.25,1.35,2.48])
    box(steel,hingeX+Math.cos(a)*.775,y,hingeZ-Math.sin(a)*.775,1.55,.10,.10,a);
-  }
-  for(let u=.25;u<1.5;u+=.25){
+  for(let u=.25;u<1.5;u+=.25)
    box(steelEdge,hingeX+Math.cos(a)*u,1.35,hingeZ-Math.sin(a)*u,.055,2.2,.055);
-  }
  }else{
+  box(cream,x,1.9,z-3.4,8,3.8,.2,0,true);
   box(cream,x,.48,z+3.4,8,.72,.2);
   for(const dx of [-3.85,0,3.85])box(trim,x+dx,2.15,z+3.4,.15,3.1,.18);
  }
@@ -380,7 +371,8 @@ function gateOffice(x,z,label,guardRoom=false){
  sign('INVERTIS UNIVERSITY',x,4.38,z+3.79,8.5,.85,0,'#244a60','#ffffff');
  box(0x244a60,x,3.48,z-3.56,7.8,.62,.18);
  sign(label,x,3.48,z-3.67,7.5,.58,Math.PI,'#244a60','#ffffff');
- obstacles.push({x,z:z-3.4,w:8,d:.3},{x:x+3.9,z,w:.3,d:7},{x:x-3.9,z,w:.3,d:7});
+ if(!guardRoom)obstacles.push({x,z:z-3.4,w:8,d:.3});
+ obstacles.push({x:x+3.9,z,w:.3,d:7},{x:x-3.9,z,w:.3,d:7});
  if(guardRoom){
   const dx=x+1.8;
   box(0x855f43,dx,.91,z+.65,2.2,.17,1.1);
@@ -399,9 +391,9 @@ function gateOffice(x,z,label,guardRoom=false){
   for(const side of [-1,1])box(0x647f71,sx+side*.48,.73,z-.35,.91,.18,.82);
  }
 }
-// Reverse both offices so their fronts face the campus gates.
-rotateStructure(-19.5,164,Math.PI,()=>gateOffice(-19.5,164,'GUARD ROOM',true));
-rotateStructure(24.5,164,Math.PI,()=>gateOffice(24.5,164,'TRANSPORT OFFICE'));
+// Guard Room facades are swapped; Transport Office faces the campus.
+gateOffice(-19.5,164,'GUARD ROOM',true); // swapped road and gate facades
+rotateStructure(19,164,Math.PI,()=>gateOffice(19,164,'TRANSPORT OFFICE'));
 box(cream,-15,1.5,160,1,3,1.8,0,true);
 box(cream,20,1.5,160,1,3,1.8,0,true);
 // Fill the spaces between the university board and the gate pillars.
@@ -451,8 +443,8 @@ function atmKiosk(x,z){
  landmarks.push({x,z,w:4.6,d:4.3,label:'ATM'});
 }
 // Shared wall with the Transport Office. The ATM opens toward the main road.
-atmKiosk(30.8,165.4);
-box(curb,20.5,.10,170.1,26,.18,2.5);
+atmKiosk(12.7,166.6);
+box(curb,15.5,.10,170.1,16,.18,2.5);
 // Club 5500 covered parking, on the student side of the entrance.
 function clubCar(x,z,type){
  const bmw=type==='BMW',range=type==='Range Rover';
@@ -507,15 +499,9 @@ function clubParking(x,z){
  types.forEach((type,i)=>clubCar(x-9.6+i*4.8,z,type));
  landmarks.push({x,z,w:26,d:15,label:'Club 5500 Covered Parking'});
 }
-clubParking(-44.5,130);
-// Landscaped greenery behind the university sign.
-box(curb,0,.15,131,16,.25,10);
-box(0x83a94e,0,.32,131,15.4,.18,9.4);
-for(let x=-6.5;x<=6.5;x+=1.4){
- stamp(ballGeo,0x60863c,x,.72,127, .8,.43,.65);
- stamp(ballGeo,0x60863c,x,.72,135, .8,.43,.65);
-}
-obstacles.push({x:0,z:131,w:16,d:10});
+// The covered bays sit along the west boundary and open east toward Admin.
+rotateStructure(-137.5,110,Math.PI/2,()=>clubParking(-137.5,110));
+// Paved entrance area, with clear access between the two gates.
 // Bus stand beside Transport Office, east of E-Library.
 const busLot={x:84,z:130,w:70,d:40};
 box(curb,busLot.x,.08,busLot.z,72,.12,42);
@@ -763,7 +749,7 @@ const largeMap=dialog.querySelector('canvas'),largeCtx=largeMap.getContext('2d')
 const mapPlaces=landmarks.filter(b=>!b.label.includes('Wing')).concat([
  {x:0,z:141,label:'Main Gate'},
  {x:-19.5,z:164,label:'Guard Room'},
- {x:24.5,z:164,label:'Transport Office'},
+ {x:19,z:164,label:'Transport Office'},
  {x:84,z:130,label:'Bus Stand'},
  {x:-56,z:237,label:'Campus Parking'},
  {x:gardenX,z:gardenZ,label:'Circular Garden'}
