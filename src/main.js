@@ -43,8 +43,9 @@ const roads=[
  {x:55,z:63,w:8,d:38}, // turn north from E-Library towards AB-2
  {x:61,z:49,w:16,d:8}, // AB-2 west-facing entrance
  {x:54,z:124,w:48,d:9}, // bus stand access
- {x:22,z:180,w:40,d:5}, // outside approach to the ATM
- {x:39,z:175,w:5,d:12}, // ATM forecourt
+ {x:-43,z:141,w:38,d:5}, // Club 5500 access from student entry
+ {x:-60,z:121,w:5,d:21}, // onward road to the Admin / AB-5 route
+ {x:-57,z:128,w:8,d:5}, // covered parking access
  {x:0,z:218,w:13,d:46}, // crossing to the opposite parking
  {x:-25,z:224,w:50,d:9},
  {x:-75,z:8,w:11,d:100},
@@ -309,9 +310,10 @@ function standingGuard(x,z,angle=0){
  }
  obstacles.push({x,z,w:.65,d:.55});
 }
-for(const z of [151,157]){
- standingGuard(-11.5,z,Math.PI/2);
- standingGuard(16.5,z,-Math.PI/2);
+// One guard in front of each pillar, leaving the middle of each lane clear.
+for(const z of [148.85,159.15]){
+ standingGuard(-13.4,z,Math.PI/2);
+ standingGuard(18.4,z,-Math.PI/2);
 }
 function seatedGuard(x,z){
  // Seated facing the computer, towards the front window.
@@ -343,7 +345,19 @@ function gateOffice(x,z,label,guardRoom=false){
    box(cream,x+side*2.4,.48,z+3.4,3.2,.72,.2);
    obstacles.push({x:x+side*2.4,z:z+3.4,w:3.2,d:.2});
   }
+  // Closed window panels flank the single entrance.
+  for(const side of [-1,1]){
+   box(glass,x+side*2.4,2.05,z+3.4,2.9,2.15,.12);
+   box(steelEdge,x+side*2.4,2.05,z+3.49,.08,2.15,.08);
+   box(steelEdge,x+side*2.4,2.1,z+3.49,2.9,.08,.08);
+  }
   for(const dx of [-3.85,-.8,.8,3.85])box(trim,x+dx,2.15,z+3.4,.15,3.1,.18);
+  // Road-facing exterior is a finished wall with windows and signage.
+  for(const dx of [-2.35,2.35]){
+   box(trim,x+dx,1.9,z-3.53,2.6,2.15,.16);
+   box(glass,x+dx,1.9,z-3.63,2.3,1.85,.10);
+   box(steelEdge,x+dx,1.9,z-3.70,.09,1.85,.08);
+  }
   // Small steel wicket, swung inward to keep the doorway clear.
   const hingeX=x-.8,hingeZ=z+3.4,a=85*Math.PI/180;
   for(const u of [0,1.55]){
@@ -364,7 +378,9 @@ function gateOffice(x,z,label,guardRoom=false){
  sign(label,x,3.55,z+3.77,7.7,.60,0,'#264945','#f1e7c4');
  box(0x244a60,x,4.38,z+3.65,8.8,.9,.24);
  sign('INVERTIS UNIVERSITY',x,4.38,z+3.79,8.5,.85,0,'#244a60','#ffffff');
- obstacles.push({x,z:z-3.4,w:8,d:.3},{x:x+3.9,z,w:.3,d:7},{x:x-3.9,z:z-1.5,w:.3,d:4});
+ box(0x244a60,x,3.48,z-3.56,7.8,.62,.18);
+ sign(label,x,3.48,z-3.67,7.5,.58,Math.PI,'#244a60','#ffffff');
+ obstacles.push({x,z:z-3.4,w:8,d:.3},{x:x+3.9,z,w:.3,d:7},{x:x-3.9,z,w:.3,d:7});
  if(guardRoom){
   const dx=x+1.8;
   box(0x855f43,dx,.91,z+.65,2.2,.17,1.1);
@@ -434,7 +450,64 @@ function atmKiosk(x,z){
  obstacles.push({x,z:z-2.1,w:4.6,d:.3},{x:x-2.2,z,w:.3,d:4.3},{x:x+2.2,z,w:.3,d:4.3});
  landmarks.push({x,z,w:4.6,d:4.3,label:'ATM'});
 }
-atmKiosk(39,169);
+// Shared wall with the Transport Office. The ATM opens toward the main road.
+atmKiosk(30.8,165.4);
+box(curb,20.5,.10,170.1,26,.18,2.5);
+// Club 5500 covered parking, on the student side of the entrance.
+function clubCar(x,z,type){
+ const bmw=type==='BMW',range=type==='Range Rover';
+ const paint=bmw?0x2465a5:range?0x25282b:0xe8eae5;
+ const tire=0x25282a,chrome=0xaab6bb,win=0x304c59;
+ box(paint,x,.77,z,1.95,.65,4.65,0,true);
+ box(paint,x,1.04,z+1.52,1.87,.27,1.35,0,true);
+ box(paint,x,1.07,z-1.73,1.87,.32,.96);
+ const roofY=bmw?1.75:1.94;
+ box(win,x,1.43,z-.22,1.72,roofY-1.14,2.56,0,true);
+ box(paint,x,roofY,z-.30,1.76,.16,2.37,0,true);
+ // Sloping front and rear glass, door frames and mirrors.
+ stamp(boxGeo,win,x,1.52,z+1.08,1.66,.10,.80,0,.85);
+ for(const side of [-1,1]){
+  box(paint,x+side*.87,1.52,z-.32,.07,.64,.12);
+  box(paint,x+side*1.04,1.36,z+.75,.23,.16,.32);
+  box(chrome,x+side*.99,1.03,z-.65,.04,.08,.28);
+  for(const dz of [-1.48,1.48]){
+   stamp(cylGeo,tire,x+side*.95,.48,z+dz,.45,.28,.45,0,0,Math.PI/2);
+   stamp(cylGeo,chrome,x+side*1.10,.48,z+dz,.26,.035,.26,0,0,Math.PI/2);
+  }
+  box(0xeaf1db,x+side*.68,.92,z+2.34,.48,.18,.10);
+  box(0xa92d28,x+side*.70,.93,z-2.34,.40,.20,.10);
+ }
+ box(tire,x,.83,z+2.35,bmw?.82:1.2,.29,.12);
+ if(bmw)for(const side of [-1,1])box(chrome,x+side*.20,.84,z+2.43,.29,.23,.06);
+ else for(const dx of [-.4,0,.4])box(chrome,x+dx,.86,z+2.43,.10,.16,.05);
+ sign('5500',x,.57,z+2.42,.72,.22,0,'#f1efdf','#20282c');
+ sign('5500',x,.68,z-2.42,.72,.22,Math.PI,'#f1efdf','#20282c');
+ obstacles.push({x,z,w:2.3,d:4.9});
+}
+function clubParking(x,z){
+ box(curb,x,.08,z,26,.15,15);
+ box(road,x,.17,z,25.5,.08,14.5);
+ for(let i=0;i<6;i++)box(0xe1d3a6,x-12+i*4.8,.22,z,.10,.018,6.6);
+ for(const dx of [-12,12])for(const dz of [-6.5,6.5]){
+  box(steel, x+dx,1.8,z+dz,.22,3.5,.22,0,true);
+  box(curb,x+dx,.23,z+dz,.7,.4,.7);
+  obstacles.push({x:x+dx,z:z+dz,w:.4,d:.4});
+ }
+ // Two sloped corrugated tin sheets meet at the ridge.
+ for(const side of [-1,1]){
+  const tilt=side*.09;
+  stamp(boxGeo,0x879ba1,x,3.83,z+side*3.65,26.5,.15,7.5,0,tilt,0,true);
+  for(let dx=-13;dx<=13;dx+=.55)
+   stamp(boxGeo,0x657c85,x+dx,3.93,z+side*3.65,.08,.07,7.5,0,tilt);
+ }
+ box(steel,x,4.22,z,26.6,.14,.24);
+ box(steel,x,3.42,z+7.05,25,.2,.2);
+ sign('CLUB 5500',x,3.12,z+7.22,9,.78,0,'#244a60','#ffffff');
+ const types=['BMW','Range Rover','XUV 700','XUV 700','XUV 700'];
+ types.forEach((type,i)=>clubCar(x-9.6+i*4.8,z,type));
+ landmarks.push({x,z,w:26,d:15,label:'Club 5500 Covered Parking'});
+}
+clubParking(-44.5,130);
 // Landscaped greenery behind the university sign.
 box(curb,0,.15,131,16,.25,10);
 box(0x83a94e,0,.32,131,15.4,.18,9.4);
@@ -689,8 +762,8 @@ document.body.append(dialog);
 const largeMap=dialog.querySelector('canvas'),largeCtx=largeMap.getContext('2d');
 const mapPlaces=landmarks.filter(b=>!b.label.includes('Wing')).concat([
  {x:0,z:141,label:'Main Gate'},
- {x:-37,z:140,label:'Guard Room'},
- {x:43,z:140,label:'Transport Office'},
+ {x:-19.5,z:164,label:'Guard Room'},
+ {x:24.5,z:164,label:'Transport Office'},
  {x:84,z:130,label:'Bus Stand'},
  {x:-56,z:237,label:'Campus Parking'},
  {x:gardenX,z:gardenZ,label:'Circular Garden'}
