@@ -35,7 +35,8 @@ const roads=[
  {x:-69,z:36,w:12,d:8}, // AB-5 west-facing entrance
  {x:-2,z:96,w:8,d:38}, // side of E-Library entrance
  {x:41,z:80,w:90,d:8}, // left of E-Library, towards AB-2
- {x:85,z:90,w:8,d:38}, // AB-2 straight ahead
+ {x:55,z:63,w:8,d:38}, // turn north from E-Library towards AB-2
+ {x:61,z:49,w:16,d:8}, // AB-2 west-facing entrance
  {x:54,z:124,w:48,d:9}, // bus stand access
  {x:0,z:218,w:13,d:46}, // crossing to the opposite parking
  {x:-25,z:224,w:50,d:9},
@@ -161,10 +162,10 @@ function angledBlock(x,z,r,h,label){
  }
 }
 // Rotate a complete facade and its collision bounds around its center.
-function faceBuilding(x,z,w,d,h,label,angle,kind='glass'){
+function rotateStructure(x,z,angle,create){
  const counts=new Map([...batches].map(([key,b])=>[key,b.matrices.length]));
  const childCount=scene.children.length, obstacleCount=obstacles.length, landmarkCount=landmarks.length;
- entranceBlock(x,z,w,d,h,label,kind);
+ create();
  const transform=new THREE.Matrix4().makeTranslation(x,0,z)
   .multiply(new THREE.Matrix4().makeRotationY(angle))
   .multiply(new THREE.Matrix4().makeTranslation(-x,0,-z));
@@ -172,16 +173,16 @@ function faceBuilding(x,z,w,d,h,label,angle,kind='glass'){
   for(let i=counts.get(key)||0;i<b.matrices.length;i++)b.matrices[i].premultiply(transform);
  }
  for(let i=childCount;i<scene.children.length;i++)scene.children[i].applyMatrix4(transform);
- for(let i=obstacleCount;i<obstacles.length;i++){
-  const o=obstacles[i],v=new THREE.Vector3(o.x,0,o.z).applyMatrix4(transform);
-  o.x=v.x;o.z=v.z;
-  if(Math.abs(Math.sin(angle))>.99)[o.w,o.d]=[o.d,o.w];
+ for(const list of [obstacles,landmarks]){
+  for(let i=list===obstacles?obstacleCount:landmarkCount;i<list.length;i++){
+   const o=list[i],v=new THREE.Vector3(o.x,0,o.z).applyMatrix4(transform);
+   o.x=v.x;o.z=v.z;
+   if(Math.abs(Math.sin(angle))>.99)[o.w,o.d]=[o.d,o.w];
+  }
  }
- for(let i=landmarkCount;i<landmarks.length;i++){
-  const o=landmarks[i],v=new THREE.Vector3(o.x,0,o.z).applyMatrix4(transform);
-  o.x=v.x;o.z=v.z;
-  if(Math.abs(Math.sin(angle))>.99)[o.w,o.d]=[o.d,o.w];
- }
+}
+function faceBuilding(x,z,w,d,h,label,angle,kind='glass'){
+ rotateStructure(x,z,angle,()=>entranceBlock(x,z,w,d,h,label,kind));
 }
 // Looking into campus from the road: Admin on the left, E-Library on the right.
 faceBuilding(-61,96,22,14,12,'Admin Office',Math.PI/2,'red');
@@ -200,11 +201,13 @@ for(let i=0;i<18;i++){
 }
 obstacles.push({x:gardenX,z:gardenZ,w:11,d:11});
 // AB-2 is reached along the side of E-Library.
-courtyard(85,49);
-// AB-2 entrance faces south, directly towards the approach road.
-box(trim,85,4.35,73.5,8,.55,3,0,true);
-for(let dx of [-3.3,3.3])box(cream,85+dx,2.1,73.5,.42,4.2,.42);
-sign('AB-2',85,4.35,75.05,5.5,1.15,0,'#f2dfc1','#9a332b');
+// Rotate the courtyard opening and entrance towards the E-Library approach.
+rotateStructure(85,49,-Math.PI/2,()=>{
+ courtyard(85,49);
+ box(trim,85,4.35,73.5,8,.55,3,0,true);
+ for(let dx of [-3.3,3.3])box(cream,85+dx,2.1,73.5,.42,4.2,.42);
+ sign('AB-2',85,4.35,75.05,5.5,1.15,0,'#f2dfc1','#9a332b');
+});
 faceBuilding(-49,36,28,18,16,'Computer Centre AB-5',-Math.PI/2,'red');
 block(8,25,30,20,16,'M Block');
 entranceBlock(88,15,28,20,12,'Annapurna');
@@ -226,15 +229,99 @@ for(let x=-8.5;x<9;x+=1.2)for(let y=1.2;y<4.8;y+=.8){
 sign('INVERTIS UNIVERSITY',0,2.9,142.25,18,2.5,0,'#d4d6cf','#293f50');
 box(0x648a47,0,.35,143.2,22,.65,1.4);
 obstacles.push({x:0,z:141,w:22,d:4});
-// Guard room on the student side, Transport Office on the bus side.
-function gateOffice(x,z,label){
- box(cream,x,1.9,z,8,3.8,7,0,true);
- box(trim,x,3.9,z,9,.45,8,0,true);
- box(glass,x,2,z+3.54,3.8,1.9,.12);
- sign(label,x,3.2,z+3.65,6.5,.9,0,'#e9d4b1','#71352a');
- obstacles.push({x,z,w:8,d:7});
+// Open steel gate leaves run along the sides of each lane.
+const steel=0x45565b,steelEdge=0x73868b,uniform=0x192329,skin=0xae7958;
+function steelGate(x,z,label){
+ for(const side of [-1,1]){
+  const px=x+side*5.15;
+  box(curb,px,.18,z,1.4,.35,1.4);
+  box(cream,px,1.75,z,.95,3.4,.95,0,true);
+  box(trim,px,3.48,z,1.25,.28,1.25);
+  box(steel,px,3.7,z,.95,.2,.95);
+  obstacles.push({x:px,z,w:1.2,d:1.2});
+  // Hinged open, parallel to the road so vehicles can pass.
+  const gx=x+side*4.55, gz=z-2.25;
+  for(const y of [.48,2.65])box(steel,gx,y,gz,.14,.15,4.5);
+  for(let dz=0;dz<=4.5;dz+=.45){
+   box(steelEdge,gx,1.58,z-dz,.085,2.2,.085);
+  }
+  box(steel,gx,1.3,gz,.10,.1,4.5);
+  obstacles.push({x:gx,z:gz,w:.22,d:4.5});
+ }
 }
-gateOffice(-37,140,'GUARD ROOM');
+steelGate(-20,145,'Student entry');
+steelGate(30,145,'Bus entry');
+function standingGuard(x,z,angle=0){
+ // Local forward is +Z.
+ const c=Math.cos(angle),s=Math.sin(angle);
+ function P(geo,color,lx,y,lz,a,b,d,rx=0,rz=0){
+  stamp(geo,color,x+c*lx+s*lz,y,z-s*lx+c*lz,a,b,d,angle,rx,rz,true);
+ }
+ P(ballGeo,skin,0,1.61,0,.18,.22,.18);
+ P(cylGeo,uniform,0,1.79,0,.20,.12,.20);
+ P(boxGeo,uniform,0,1.25,0,.43,.54,.24);
+ P(boxGeo,0x263138,0,.97,0,.42,.15,.24);
+ P(boxGeo,0xc2ad71,.12,1.39,.13,.09,.07,.025);
+ for(const side of [-1,1]){
+  P(boxGeo,uniform,side*.29,1.23,0,.14,.49,.17);
+  P(ballGeo,skin,side*.29,.96,0,.075,.10,.075);
+  P(boxGeo,uniform,side*.12,.61,0,.17,.62,.19);
+  P(boxGeo,0x171b1d,side*.12,.19,.065,.18,.18,.32);
+ }
+ obstacles.push({x,z,w:.65,d:.55});
+}
+for(const x of [-23.5,-16.5,26.5,33.5])standingGuard(x,149,0);
+function seatedGuard(x,z){
+ // Seated facing the computer, towards the front window.
+ box(0x354347,x,.53,z,.56,.16,.55);
+ box(0x354347,x,.94,z-.25,.56,.75,.12);
+ box(steel,x,.26,z,.14,.5,.14);
+ box(steel,x,.12,z,.6,.1,.6);
+ stamp(ballGeo,skin,x,1.46,z,.18,.22,.18);
+ stamp(cylGeo,uniform,x,1.64,z,.20,.12,.20);
+ box(uniform,x,1.10,z,.43,.50,.24);
+ box(0xc2ad71,x+.12,1.22,z+.13,.09,.07,.025);
+ for(const side of [-1,1]){
+  box(uniform,x+side*.28,1.05,z+.18,.14,.18,.46);
+  stamp(ballGeo,skin,x+side*.28,1.03,z+.43,.08,.08,.09);
+  box(uniform,x+side*.12,.72,z+.24,.17,.18,.48);
+  box(uniform,x+side*.12,.43,z+.43,.17,.5,.18);
+  box(0x171b1d,x+side*.12,.18,z+.5,.18,.15,.30);
+ }
+}
+function gateOffice(x,z,label,guardRoom=false){
+ // Open front and side doorway keep the room and furnishings visible.
+ box(curb,x,.12,z,8.5,.22,7.5);
+ box(cream,x,1.9,z-3.4,8,3.8,.2,0,true);
+ box(cream,x+3.9,1.9,z,.2,3.8,7,0,true);
+ box(cream,x-3.9,1.9,z-1.5,.2,3.8,4,0,true);
+ box(cream,x,0.48,z+3.4,8,.72,.2);
+ for(const dx of [-3.85,0,3.85])box(trim,x+dx,2.15,z+3.4,.15,3.1,.18);
+ box(trim,x,3.9,z,9,.45,8,0,true);
+ box(0x264945,x,3.55,z+3.65,8,.65,.2);
+ sign(label,x,3.55,z+3.77,7.7,.60,0,'#264945','#f1e7c4');
+ box(0x244a60,x,4.38,z+3.65,8.8,.9,.24);
+ sign('INVERTIS UNIVERSITY',x,4.38,z+3.79,8.5,.85,0,'#244a60','#ffffff');
+ obstacles.push({x,z:z-3.4,w:8,d:.3},{x:x+3.9,z,w:.3,d:7},{x:x-3.9,z:z-1.5,w:.3,d:4});
+ if(guardRoom){
+  const dx=x+1.8;
+  box(0x855f43,dx,.91,z+.65,2.2,.17,1.1);
+  for(const ox of [-.88,.88])box(steel,dx+ox,.48,z+.65,.13,.85,.85);
+  box(dark,dx,1.04,z+.55,.52,.08,.38);
+  box(steel,dx,1.23,z+.42,.12,.35,.12);
+  box(0x252d32,dx,1.51,z+.42,.88,.56,.12);
+  box(0x6096a0,dx,1.51,z+.35,.74,.42,.025);
+  box(0x344249,dx,1.02,z+1.03,.82,.06,.26);
+  seatedGuard(dx,z-.48);
+  // Sofa on the other side of the room.
+  const sx=x-2;
+  box(0x526b60,sx,.48,z-.4,2.4,.45,1.05);
+  box(0x40584f,sx,.89,z-.85,2.4,.73,.22);
+  for(const side of [-1,1])box(0x40584f,sx+side*1.1,.73,z-.4,.23,.54,1.05);
+  for(const side of [-1,1])box(0x647f71,sx+side*.48,.73,z-.35,.91,.18,.82);
+ }
+}
+gateOffice(-37,140,'GUARD ROOM',true);
 gateOffice(43,140,'TRANSPORT OFFICE');
 // Landscaped greenery behind the university sign.
 box(curb,0,.15,131,16,.25,10);
