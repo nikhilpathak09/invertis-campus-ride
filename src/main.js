@@ -18,6 +18,7 @@ function stamp(geo,c,x,y,z,sx,sy,sz,ry=0,rx=0,rz=0,shadow=false){
 function box(c,x,y,z,a,b,d,ry=0,shadow=false){stamp(boxGeo,c,x,y,z,a,b,d,ry,0,0,shadow)}
 function mesh(geo,c,parent=scene){let m=new THREE.Mesh(geo,mat(c));parent.add(m);return m;}
 const grass=0x789b53, lawn=0x87a95d, road=0x66686a, curb=0xd3c5af, cream=0xe9d4b1, red=0xa84d3b, trim=0xf2dfc1, glass=0x436878, dark=0x34484e;
+const steel=0x45565b,steelEdge=0x73868b,uniform=0x192329,skin=0xae7958;
 box(grass,0,-.52,0,1800,1,1800);
 box(lawn,0,-.025,-75,300,.08,530);
 box(lawn,-35,-.025,231,150,.08,65);
@@ -57,8 +58,22 @@ const roads=[
  {x:55,z:-20,w:10,d:190},
  {x:15,z:-120,w:90,d:10},
  {x:20,z:-215,w:115,d:10},
- {x:65,z:-257,w:10,d:90},
- {x:5,z:-303,w:130,d:10}
+ {x:68,z:-267,w:7,d:126},
+ {x:-2,z:-285.5,w:115,d:5}, // behind University Block
+ {x:-50,z:-291,w:7,d:78}, // west side of the football ground
+ {x:9,z:-330,w:118,d:5}, // northern perimeter
+ {x:-12,z:-251,w:80,d:7}, // University Block entrance
+ {x:56,z:-238,w:42,d:6},
+ {x:59,z:-212,w:34,d:6},
+ {x:59,z:-188,w:34,d:6},
+ {x:52.5,z:-145,w:17,d:6}, // Annapurna approach
+ {x:-35,z:-48,w:27,d:7}, // Workshop & Incubation approach
+ {x:-79.5,z:90,w:12,d:6}, // Admin rear entrance
+ {x:-10,z:28,w:5,d:38}, // M Block ground walkway
+ {x:-10,z:60,w:5,d:42}, // connect M Block to the campus loop
+ {x:-24,z:84,w:28,d:7}, // loop back to Admin and AB-5
+ {x:-24,z:88,w:7,d:9},
+ {x:-2,z:-257,w:6,d:11} // University Block front door
 ];
 // A gentle bend follows the back of the enlarged Admin building.
 const rearCurve=new THREE.CatmullRomCurve3([
@@ -69,7 +84,8 @@ const rearCurve=new THREE.CatmullRomCurve3([
 const rearSamples=rearCurve.getPoints(90);
 function inRoad(x,z,p=0){
  return roads.some(r=>Math.abs(x-r.x)<r.w/2+p&&Math.abs(z-r.z)<r.d/2+p)
-  ||rearSamples.some(v=>Math.hypot(x-v.x,z-v.z)<3.8+p);
+  ||rearSamples.some(v=>Math.hypot(x-v.x,z-v.z)<3.8+p)
+  ||northSamples.some(v=>Math.hypot(x-v.x,z-v.z)<3.8+p);
 }
 function rearRibbon(width,y,color){
  const vertices=[],indices=[];
@@ -82,6 +98,29 @@ function rearRibbon(width,y,color){
  const g=new THREE.BufferGeometry();
  g.setIndex(indices);g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.computeVertexNormals();
  const m=new THREE.Mesh(g,mat(color));m.receiveShadow=true;scene.add(m);
+}
+const northCurve=new THREE.CatmullRomCurve3([
+ new THREE.Vector3(55,0,-105),new THREE.Vector3(51,0,-139),
+ new THREE.Vector3(43,0,-180),new THREE.Vector3(41,0,-215),
+ new THREE.Vector3(34,0,-241),new THREE.Vector3(25,0,-251)
+]);
+const northSamples=northCurve.getPoints(90);
+function northRibbon(width,y,color){
+ const vertices=[],indices=[];
+ for(let i=0;i<=90;i++){
+  const t=i/90,v=northCurve.getPoint(t),d=northCurve.getTangent(t);
+  vertices.push(v.x-d.z*width/2,y,v.z+d.x*width/2,
+                v.x+d.z*width/2,y,v.z-d.x*width/2);
+  if(i<90){const k=i*2;indices.push(k,k+2,k+1,k+1,k+2,k+3);}
+ }
+ const g=new THREE.BufferGeometry();
+ g.setIndex(indices);g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.computeVertexNormals();
+ const m=new THREE.Mesh(g,mat(color));m.receiveShadow=true;scene.add(m);
+}
+northRibbon(9,.045,curb);northRibbon(7,.115,road);
+for(let i=4;i<87;i+=7){
+ const v=northSamples[i],d=northCurve.getTangent(i/90);
+ box(0xe8d79a,v.x,.13,v.z,.12,.014,2.4,Math.atan2(d.x,d.z));
 }
 rearRibbon(9,.045,curb);rearRibbon(7,.115,road);
 for(let i=4;i<87;i+=7){
@@ -225,6 +264,17 @@ function faceBuilding(x,z,w,d,h,label,angle,kind='glass'){
 }
 // Looking into campus from the road: Admin on the left, E-Library on the right.
 faceBuilding(-65,92,32,22,12,'Admin Office',Math.PI/2,'red');
+// A second connected wing and a gate opening onto the rear road.
+faceBuilding(-65,68,10,22,12,'Admin Block',Math.PI/2,'red');
+box(cream,-65,3,74.5,16,6,5,0,true);
+box(trim,-65,6.1,74.5,16.5,.3,5.5);
+obstacles.push({x:-65,z:74.5,w:16,d:5});
+rotateStructure(-76,92,-Math.PI/2,()=>{
+ glassEntrance(-76,92,8);
+ box(trim,-76,4.4,93.5,9,.55,4,0,true);
+ for(const dx of [-3.7,3.7])box(cream,-76+dx,2.2,95,.38,4.4,.38);
+ sign('ADMIN BLOCK - REAR',-76,4.45,95.6,8.2,1.1,0,'#f2dfc1','#8e3229');
+});
 faceBuilding(15,96,24,14,12,'E-Library',-Math.PI/2,'glass');
 // The rear wing shares its wall with E-Library at x=22.
 faceBuilding(31,96,24,18,14,'AB-4',Math.PI/2,'red');
@@ -252,14 +302,15 @@ rotateStructure(85,49,-Math.PI/2,()=>{
 faceBuilding(-49,36,28,18,16,'Computer Centre AB-5',-Math.PI/2,'red');
 block(8,25,30,20,16,'M Block');
 // Open field immediately to the left of M Block.
-function campusField(x,z,w,d){
+function campusField(x,z,w,d,label='M Block Ground'){
  box(curb,x,.045,z,w+1.2,.08,d+1.2);
  box(0x6d9847,x,.10,z,w,.08,d);
  for(let i=0;i<10;i+=2)
   box(0x79a34d,x,.146,z-d/2+(i+.5)*d/10,w,.012,d/10);
- landmarks.push({x,z,w,d,label:'Campus Field'});
+ landmarks.push({x,z,w,d,label});
 }
-campusField(-23.9,29,31.8,40);
+campusField(-26.5,28,25,38,'M Block Ground');
+campusField(-48,-86,30,29,'Workshop & Incubation Ground');
 // Cafeteria has a curved glazed facade and a pointed, overhanging roof.
 function cafeteria(x,z){
  const body=new THREE.CylinderGeometry(1,1,1,40);
@@ -296,9 +347,47 @@ angledBlock(-39,-147,12,14,'Faculty Block A');
 angledBlock(-2,-163,12,14,'Faculty Block B');
 angledBlock(32,-155,12,14,'Faculty Block C');
 block(81,-163,30,22,18,'Faculty Apartments');
-entranceBlock(-57,-107,24,17,16,'Skill Centre','red');
-block(-23,-273,36,20,16,'Academic Block');
-block(28,-273,24,20,14,'University Block');
+entranceBlock(-49,-61,25,17,14,'Workshop & Incubation','red');
+faceBuilding(73,-143,16,24,12,'Annapurna',-Math.PI/2,'red');
+// Additional buildings along the northern campus road.
+faceBuilding(82,-188,16,20,12,'Campus Building C',-Math.PI/2);
+faceBuilding(82,-212,16,20,14,'Campus Building B',-Math.PI/2);
+faceBuilding(82,-238,17,20,12,'Campus Building A',-Math.PI/2);
+block(-2,-273,82,20,16,'University Block');
+function pitchLine(x,z,w,d,y=.19){box(0xe6e6cd,x,y,z,w,.018,d);}
+function pitchOutline(x,z,w,d){
+ for(const side of [-1,1]){
+  pitchLine(x+side*w/2,z,.16,d);
+  pitchLine(x,z+side*d/2,w,.16);
+ }
+}
+function footballGround(x,z,w,d){
+ campusField(x,z,w+4,d+4,'Football Ground');
+ pitchOutline(x,z,w,d);
+ pitchLine(x,z,.16,d);
+ const ring=new THREE.RingGeometry(.96,1,48);
+ stamp(ring,0xe6e6cd,x,.20,z,3.2,3.2,1,0,-Math.PI/2);
+ for(const side of [-1,1]){
+  const end=x+side*w/2;
+  pitchLine(end-side*3,z,6,.16);
+  for(const dz of [-6,6])pitchLine(end-side*3,z+dz,6,.16);
+  for(const dz of [-2.5,2.5])box(trim,end,1.35,z+dz,.16,2.6,.16);
+  box(trim,end,2.6,z,.16,.16,5.2);
+ }
+}
+function volleyballGround(x,z){
+ const w=13,d=17;
+ box(curb,x,.045,z,w+1.2,.08,d+1.2);
+ box(0xd2ae72,x,.11,z,w,.10,d);
+ pitchOutline(x,z,w-2,d-2);
+ for(const side of [-1,1])box(steelEdge,x+side*(w/2-.4),1.35,z,.14,2.7,.14);
+ box(trim,x,2.45,z,w-.8,.10,.10);
+ for(let u=-w/2+.5;u<w/2-.4;u+=.5)box(steelEdge,x+u,1.95,z,.035,.95,.035);
+ for(let y=1.5;y<2.4;y+=.25)box(steelEdge,x,y,z,w-.8,.035,.035);
+ landmarks.push({x,z,w,d,label:'Volleyball Ground'});
+}
+footballGround(-2,-308,74,34);
+volleyballGround(53,-309);
 // Main entrance: a central university sign with open lanes on either side.
 box(trim,0,2.8,141,21,5.6,1.7,0,true);
 box(0xd4d6cf,0,2.9,142,18.5,4.3,.2);
@@ -309,7 +398,7 @@ sign('INVERTIS UNIVERSITY',0,2.9,142.25,18,2.5,0,'#d4d6cf','#293f50');
 
 obstacles.push({x:0,z:141,w:22,d:4});
 // Open steel gate leaves run along the sides of each lane.
-const steel=0x45565b,steelEdge=0x73868b,uniform=0x192329,skin=0xae7958;
+
 function steelGate(x,z,label){
  for(const side of [-1,1]){
   const px=x+side*5.15;
@@ -580,6 +669,15 @@ extendClubRoof(-100.25,150,89.5);
 // Keep the map footprint continuous with the original Club 5500 bays.
 const clubFootprint=landmarks.find(b=>b.label==='Club 5500 Covered Parking');
 clubFootprint.x=-87.25;clubFootprint.w=115.5;
+// Restore the planted island behind the university board.
+stamp(roundGeo,curb,0,.15,131,8,.24,5);
+stamp(roundGeo,red,0,.29,131,7.7,.22,4.8);
+stamp(roundGeo,0x83a94e,0,.44,131,7.35,.14,4.5);
+for(let i=0;i<20;i++){
+ const a=i*Math.PI*2/20;
+ stamp(ballGeo,0x60863c,Math.cos(a)*6.1,.72,131+Math.sin(a)*3.5,.8,.43,.65);
+}
+obstacles.push({x:0,z:131,w:14,d:8});
 // Paved entrance area, with clear access between the two gates.
 // Bus stand beside Transport Office, east of E-Library.
 const busLot={x:84,z:130,w:70,d:40};
@@ -856,10 +954,11 @@ function drawLargeMap(){
  for(const r of roads)c.fillRect(X(r.x-r.w/2),Y(r.z-r.d/2),r.w*sc,r.d*sc);
  c.strokeStyle='#969385';c.lineWidth=7*sc;c.beginPath();
  rearSamples.forEach((v,i)=>i?c.lineTo(X(v.x),Y(v.z)):c.moveTo(X(v.x),Y(v.z)));c.stroke();
+ c.beginPath();northSamples.forEach((v,i)=>i?c.lineTo(X(v.x),Y(v.z)):c.moveTo(X(v.x),Y(v.z)));c.stroke();
  c.fillStyle='#777e72';
  c.fillRect(X(49),Y(110),70*sc,40*sc);c.fillRect(X(-94),Y(220),76*sc,32*sc);
  c.fillStyle='#d7b68c';
- for(const b of landmarks){c.fillStyle=b.label==='Campus Field'?'#79a34d':'#d7b68c';c.fillRect(X(b.x-b.w/2),Y(b.z-b.d/2),b.w*sc,b.d*sc);}
+ for(const b of landmarks){c.fillStyle=b.label.includes('Ground')?'#79a34d':'#d7b68c';c.fillRect(X(b.x-b.w/2),Y(b.z-b.d/2),b.w*sc,b.d*sc);}
  c.fillStyle='#83a94e';c.beginPath();c.arc(X(gardenX),Y(gardenZ),7.7*sc,0,Math.PI*2);c.fill();
  c.font='bold 13px system-ui';c.textAlign='center';c.textBaseline='middle';
  mapPlaces.forEach((b,i)=>{
@@ -877,8 +976,9 @@ function drawMap(){
  ctx.fillStyle='#969385';for(let r of roads)ctx.fillRect(X(r.x-r.w/2),Y(r.z-r.d/2),r.w*sc,r.d*sc);
  ctx.strokeStyle='#969385';ctx.lineWidth=7*sc;ctx.beginPath();
  rearSamples.forEach((v,i)=>i?ctx.lineTo(X(v.x),Y(v.z)):ctx.moveTo(X(v.x),Y(v.z)));ctx.stroke();
+ ctx.beginPath();northSamples.forEach((v,i)=>i?ctx.lineTo(X(v.x),Y(v.z)):ctx.moveTo(X(v.x),Y(v.z)));ctx.stroke();
  ctx.fillStyle='#777e72';ctx.fillRect(X(49),Y(110),70*sc,40*sc);ctx.fillRect(X(-94),Y(220),76*sc,32*sc);
- for(let b of landmarks){ctx.fillStyle=b.label==='Campus Field'?'#79a34d':'#d7b68c';ctx.fillRect(X(b.x-b.w/2),Y(b.z-b.d/2),b.w*sc,b.d*sc);}
+ for(let b of landmarks){ctx.fillStyle=b.label.includes('Ground')?'#79a34d':'#d7b68c';ctx.fillRect(X(b.x-b.w/2),Y(b.z-b.d/2),b.w*sc,b.d*sc);}
  ctx.save();ctx.translate(X(pos.x),Y(pos.z));ctx.rotate(heading);
  ctx.fillStyle='#e2ff92';ctx.strokeStyle='#18312a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,-10);ctx.lineTo(7,7);ctx.lineTo(0,4);ctx.lineTo(-7,7);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
  if(mapOpen)drawLargeMap();
@@ -919,7 +1019,7 @@ function frame(){
   // Keep the camera in front of building walls
   for(let t=.1;t<=1;t+=.1){
    let x=target.x+(desired.x-target.x)*t,z=target.z+(desired.z-target.z)*t;
-   if(landmarks.some(b=>b.label!=='Campus Field'&&!b.label.startsWith('Club 5500')&&Math.abs(x-b.x)<b.w/2+.4&&Math.abs(z-b.z)<b.d/2+.4)){
+   if(landmarks.some(b=>!b.label.includes('Ground')&&!b.label.startsWith('Club 5500')&&Math.abs(x-b.x)<b.w/2+.4&&Math.abs(z-b.z)<b.d/2+.4)){
     desired.lerpVectors(target,desired,Math.max(.08,t-.15));break;
    }
   }
