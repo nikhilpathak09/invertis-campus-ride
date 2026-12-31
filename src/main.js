@@ -8,7 +8,15 @@ const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.15,1100);
 scene.add(new THREE.HemisphereLight(0xfff4d9,0xb1d1bd,2.05));
 const sun=new THREE.DirectionalLight(0xffe5bb,2.6);sun.position.set(100,190,85);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-200,right:200,top:200,bottom:-200,near:1,far:550});sun.shadow.bias=-0.0004;scene.add(sun);scene.add(sun.target);
 let seed=107;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;}
-const mats=new Map();function mat(c){if(!mats.has(c))mats.set(c,new THREE.MeshStandardMaterial({color:c,roughness:.84}));return mats.get(c);}
+const mats=new Map();
+function mat(c){
+ if(!mats.has(c)){
+  const glossy=[0x2465a5,0x202328,0xe5e8e4,0x52798a,0x9ba7ab,0x8c4b3c].includes(c);
+  const glazing=[0x294350,0x436878].includes(c);
+  mats.set(c,new THREE.MeshStandardMaterial({color:c,roughness:glazing?.22:glossy?.30:.84,metalness:glazing?.30:glossy?.22:0}));
+ }
+ return mats.get(c);
+}
 const boxGeo=new THREE.BoxGeometry(1,1,1), cylGeo=new THREE.CylinderGeometry(1,1,1,10), ballGeo=new THREE.IcosahedronGeometry(1,1), coneGeo=new THREE.ConeGeometry(1,1,4);
 const batches=new Map(), dummy=new THREE.Object3D();
 function stamp(geo,c,x,y,z,sx,sy,sz,ry=0,rx=0,rz=0,shadow=false){
@@ -588,35 +596,155 @@ rotateStructure(12.7,166.6,-Math.PI/2,()=>atmKiosk(12.7,166.6));
 box(cream,14.95,1.5,166.6,.35,3,4.3,0,true);
 box(curb,15.5,.10,170.1,16,.18,2.5);
 // Club 5500 covered parking, on the student side of the entrance.
-function clubCar(x,z,type){
- const bmw=type==='BMW',range=type==='Range Rover';
- const paint=bmw?0x2465a5:range?0x25282b:0xe8eae5;
- const tire=0x25282a,chrome=0xaab6bb,win=0x304c59;
- box(paint,x,.77,z,1.95,.65,4.65,0,true);
- box(paint,x,1.04,z+1.52,1.87,.27,1.35,0,true);
- box(paint,x,1.07,z-1.73,1.87,.32,.96);
- const roofY=bmw?1.75:1.94;
- box(win,x,1.43,z-.22,1.72,roofY-1.14,2.56,0,true);
- box(paint,x,roofY,z-.30,1.76,.16,2.37,0,true);
- // Sloping front and rear glass, door frames and mirrors.
- stamp(boxGeo,win,x,1.52,z+1.08,1.66,.10,.80,0,.85);
- for(const side of [-1,1]){
-  box(paint,x+side*.87,1.52,z-.32,.07,.64,.12);
-  box(paint,x+side*1.04,1.36,z+.75,.23,.16,.32);
-  box(chrome,x+side*.99,1.03,z-.65,.04,.08,.28);
-  for(const dz of [-1.48,1.48]){
-   stamp(cylGeo,tire,x+side*.95,.48,z+dz,.45,.28,.45,0,0,Math.PI/2);
-   stamp(cylGeo,chrome,x+side*1.10,.48,z+dz,.26,.035,.26,0,0,Math.PI/2);
-  }
-  box(0xeaf1db,x+side*.68,.92,z+2.34,.48,.18,.10);
-  box(0xa92d28,x+side*.70,.93,z-2.34,.40,.20,.10);
+// Rounded surfaces and reusable vehicle parts keep parked cars inexpensive to draw.
+const roundedUnit=(()=>{
+ const g=new THREE.BoxGeometry(1,1,1,6,6,6);
+ const p=g.attributes.position,n=g.attributes.normal,v=new THREE.Vector3(),q=new THREE.Vector3(),d=new THREE.Vector3();
+ for(let i=0;i<p.count;i++){
+  v.fromBufferAttribute(p,i);
+  q.set(THREE.MathUtils.clamp(v.x,-.38,.38),THREE.MathUtils.clamp(v.y,-.38,.38),THREE.MathUtils.clamp(v.z,-.38,.38));
+  d.copy(v).sub(q).normalize();v.copy(q).addScaledVector(d,.12);
+  p.setXYZ(i,v.x,v.y,v.z);n.setXYZ(i,d.x,d.y,d.z);
  }
- box(tire,x,.83,z+2.35,bmw?.82:1.2,.29,.12);
- if(bmw)for(const side of [-1,1])box(chrome,x+side*.20,.84,z+2.43,.29,.23,.06);
- else for(const dx of [-.4,0,.4])box(chrome,x+dx,.86,z+2.43,.10,.16,.05);
- sign('5500',x,.57,z+2.42,.72,.22,0,'#f1efdf','#20282c');
- sign('5500',x,.68,z-2.42,.72,.22,Math.PI,'#f1efdf','#20282c');
- obstacles.push({x,z,w:2.3,d:4.9});
+ return g;
+})();
+const wheelCylinder=new THREE.CylinderGeometry(1,1,1,24);
+const wheelArch=new THREE.TorusGeometry(1,.095,8,24,Math.PI);
+const vehicleCache=new Map();
+function carShell(sections){
+ // Sections contain z, width, lower edge and upper edge.
+ const vertices=[],indices=[],N=20;
+ for(const [z,w,lo,hi] of sections){
+  for(let j=0;j<N;j++){
+   const a=j*2*Math.PI/N,c=Math.cos(a),v=Math.sin(a);
+   vertices.push(Math.sign(c)*Math.pow(Math.abs(c),.42)*w/2,
+    (lo+hi)/2+Math.sign(v)*Math.pow(Math.abs(v),.42)*(hi-lo)/2,z);
+  }
+ }
+ for(let i=0;i<sections.length-1;i++)for(let j=0;j<N;j++){
+  const a=i*N+j,b=i*N+(j+1)%N,c=a+N,d=b+N;
+  indices.push(a,b,c,b,d,c);
+ }
+ for(let j=1;j<N-1;j++){
+  indices.push(0,j+1,j);
+  const k=(sections.length-1)*N;indices.push(k,k+j,k+j+1);
+ }
+ const g=new THREE.BufferGeometry();
+ g.setIndex(indices);g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+ g.computeVertexNormals();return g;
+}
+function vehicleParts(kind){
+ if(vehicleCache.has(kind))return vehicleCache.get(kind);
+ const parts=[],V=THREE.Vector3,Q=THREE.Quaternion,M=THREE.Matrix4;
+ function add(g,c,x,y,z,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0,shadow=false){
+  const m=new M().compose(new V(x,y,z),new Q().setFromEuler(new THREE.Euler(rx,ry,rz)),new V(sx,sy,sz));
+  parts.push({g,c,m,shadow});
+ }
+ function rb(c,x,y,z,w,h,d,rx=0,ry=0,rz=0,shadow=false){
+  add(roundedUnit,c,x,y,z,w,h,d,rx,ry,rz,shadow);
+ }
+ function link(c,a,b,r){
+  const p=new V(...a),q=new V(...b),delta=q.clone().sub(p),len=delta.length();
+  const m=new M().compose(p.addScaledVector(delta,.5),
+   new Q().setFromUnitVectors(new V(0,1,0),delta.normalize()),new V(r,len,r));
+  parts.push({g:wheelCylinder,c,m,shadow:false});
+ }
+ const thar=kind==='Thar',range=kind==='Range Rover',bmw=kind==='BMW';
+ const ev=kind.startsWith('EV'),sedan=kind==='Sedan'||bmw,compact=kind==='EV Compact';
+ const paint=thar||range?0x202328:ev||kind==='XUV 700'?0xe5e8e4:bmw?0x2465a5:
+  kind==='Sedan'?0x52798a:kind==='Silver'?0x9ba7ab:0x8c4b3c;
+ const L=thar?4.15:compact?4.05:sedan?4.55:4.75;
+ const W=thar?1.86:compact?1.78:2.0, H=thar?1.95:sedan?1.49:1.78;
+ const r=thar?.43:sedan?.35:.39,half=L/2;
+ const tire=0x222629,trimCar=0x30383b,chrome=0xaab4b7,window=0x294350;
+ const body=carShell([
+  [-half,W*.86,.48,.98],[-half+.12,W*.98,.42,1.05],
+  [-half+.45,W,.40,1.09],[-.85,W,.40,1.10],[.55,W,.40,1.08],
+  [half-.55,W*.98,.43,1.04],[half-.14,W*.94,.48,.98],[half,W*.84,.53,.92]
+ ]);
+ add(body,paint,0,0,0,1,1,1,0,0,0,true);
+ const roof=H,front=thar?.88:sedan?.83:1.0,back=thar?-1.53:sedan?-1.35:-1.66;
+ const roofFront=thar?.70:sedan?.30:.46,roofBack=thar?-1.42:sedan?-.84:-1.28;
+ const cabin=carShell([
+  [back,W*.81,1.03,1.12],[roofBack,W*.82,1.03,roof-.07],
+  [roofFront,W*.80,1.03,roof-.07],[front,W*.78,1.03,1.13]
+ ]);
+ add(cabin,window,0,0,0);
+ const cap=carShell([
+  [roofBack-.04,W*.82,roof-.08,roof-.01],
+  [roofBack+.07,W*.83,roof-.05,roof+.035],
+  [roofFront-.05,W*.82,roof-.05,roof+.035],
+  [roofFront+.04,W*.79,roof-.08,roof-.01]
+ ]);
+ add(cap,thar?trimCar:paint,0,0,0,1,1,1,0,0,0,true);
+ for(const side of [-1,1]){
+  const x=side*W*.405;
+  link(paint,[side*W*.39,1.08,front],[x,roof-.04,roofFront],.045);
+  link(paint,[side*W*.40,1.08,back],[x,roof-.04,roofBack],thar?.065:.075);
+  link(trimCar,[side*W*.415,1.08,-.40],[x,roof-.04,-.40],.052);
+  rb(chrome,side*(W/2+.008),1.065,-.1,.035,.055,L*.62);
+  for(const z of [-.95,.25])rb(chrome,side*(W/2+.025),.99,z,.045,.065,.24);
+  rb(trimCar,side*(W/2+.04),1.22,front-.12,.16,.09,.18);
+  rb(paint,side*(W/2+.14),1.26,front-.10,.26,.15,.26);
+  rb(window,side*(W/2+.15),1.26,front-.22,.19,.105,.035);
+  if(!sedan)rb(trimCar,side*(W/2+.02),.43,-.08,.17,.11,L*.66);
+  for(const z of [-L*.31,L*.31]){
+   const wx=side*(W/2-.045),wy=r+.035;
+   add(wheelCylinder,tire,wx,wy,z,r,.25,r,0,0,Math.PI/2,true);
+   add(wheelCylinder,0x42494b,side*(W/2+.085),wy,z,r*.68,.025,r*.68,0,0,Math.PI/2);
+   add(wheelCylinder,chrome,side*(W/2+.102),wy,z,r*.24,.035,r*.24,0,0,Math.PI/2);
+   add(wheelArch,trimCar,side*(W/2+.015),wy,z,r*1.06,r*1.06,r*1.06,0,Math.PI/2);
+   for(let j=0;j<5;j++){
+    const a=j*Math.PI*2/5;
+    rb(chrome,side*(W/2+.104),wy+Math.cos(a)*r*.40,z+Math.sin(a)*r*.40,
+       .035,r*.50,.055,a,0,0);
+   }
+  }
+  if(!sedan&&!compact){
+   rb(trimCar,side*W*.31,roof+.09,(roofBack+roofFront)/2,.065,.10,roofFront-roofBack);
+  }
+  // Light housings, LED strips and tail lamps.
+  rb(trimCar,side*W*.32,.91,half-.015,W*.28,.20,.10);
+  rb(0xe9f2e7,side*W*.32,.94,half+.04,W*.24,.075,.045);
+  rb(0xa92a28,side*W*.34,.94,-half-.015,W*.20,.19,.08);
+  rb(0xf0a58a,side*W*.34,.98,-half-.06,W*.15,.04,.035);
+ }
+ rb(trimCar,0,.58,half,W*.89,.17,.16);
+ rb(trimCar,0,.59,-half,W*.88,.17,.16);
+ if(!ev){
+  rb(trimCar,0,.80,half+.025,W*.48,.24,.08);
+  if(bmw)for(const side of [-1,1])rb(chrome,side*.16,.82,half+.073,.24,.23,.05);
+  else for(let i=0;i<3;i++)rb(chrome,0,.73+i*.075,half+.073,W*.42,.025,.03);
+ }else rb(0xc5d4d0,0,.99,half+.045,W*.45,.04,.04);
+ rb(0xe6dfc9,0,.62,half+.09,.51,.14,.04);
+ rb(0xe6dfc9,0,.69,-half-.09,.51,.14,.04);
+ if(thar){
+  add(wheelCylinder,tire,0,1.18,-half-.19,.38,.24,.38,Math.PI/2);
+  add(wheelCylinder,trimCar,0,1.18,-half-.32,.29,.06,.29,Math.PI/2);
+ }
+ vehicleCache.set(kind,parts);return parts;
+}
+function vehicleMatrix(x,y,z,yaw=0){
+ return new THREE.Matrix4().makeTranslation(x,y,z)
+  .multiply(new THREE.Matrix4().makeRotationY(yaw));
+}
+function parkedVehicle(x,z,kind,yaw=0,y=.19,number=''){
+ const base=vehicleMatrix(x,y,z,yaw);
+ for(const p of vehicleParts(kind)){
+  const key=p.g.uuid+'|'+p.c+'|'+p.shadow;
+  if(!batches.has(key))batches.set(key,{geo:p.g,c:p.c,shadow:p.shadow,matrices:[]});
+  batches.get(key).matrices.push(p.m.clone().premultiply(base));
+ }
+ if(number){
+  for(const side of [-1,1]){
+   const v=new THREE.Vector3(0,side>0?.62:.69,side*(kind==='Thar'?2.19:kind==='BMW'?2.39:2.49)).applyMatrix4(base);
+   sign(number,v.x,v.y,v.z,.52,.14,yaw+(side<0?Math.PI:0),'#e6dfc9','#20282c');
+  }
+ }
+}
+function clubCar(x,z,type){
+ parkedVehicle(x,z,type,0,.19,'5500');
+ obstacles.push({x,z,w:2.4,d:5.1});
 }
 function clubParking(x,z){
  box(curb,x,.08,z,26,.15,15);
@@ -666,6 +794,12 @@ function extendClubRoof(x,z,w){
  box(steel,x,4.22,z,w,.14,.24);
 }
 extendClubRoof(-100.25,150,89.5);
+// Five additional vehicles under the extended Club 5500 roof.
+['EV SUV','EV Compact','EV Coupe','Thar','Range Rover'].forEach((kind,i)=>{
+ const x=-60.5-i*4.8,z=150;
+ parkedVehicle(x,z,kind,Math.PI,.19,'5500');
+ obstacles.push({x,z,w:2.5,d:5.1});
+});
 // Keep the map footprint continuous with the original Club 5500 bays.
 const clubFootprint=landmarks.find(b=>b.label==='Club 5500 Covered Parking');
 clubFootprint.x=-87.25;clubFootprint.w=115.5;
@@ -706,11 +840,9 @@ for(let row=0;row<2;row++)for(let col=0;col<22;col++){
  let x=-91+col*3.25,z=228+row*17;
  box(0xe4d6ad,x-1.5,.20,z,.1,.015,5.5);
  if(col%3===0)continue;
- let color=[0x52798a,0xd6d9d5,0x8c4b3c,0x69736d][(col+row)%4];
- box(color,x,.7,z,1.7,.65,3.8,0,true);
- box(glass,x,1.23,z,1.45,.55,1.9);
- box(color,x,1.53,z,1.5,.12,1.8);
- obstacles.push({x,z,w:1.8,d:4});
+ const kind=['Sedan','Silver','EV SUV','City'][((col+row*3)%4)];
+ parkedVehicle(x,z,kind,row?Math.PI:0,.19);
+ obstacles.push({x,z,w:2.4,d:5.1});
 }
 // University hoarding at the parking entrance, facing the campus.
 for(let x of [-67,-45])box(dark,x,2.2,220,.22,4.4,.22);
@@ -809,46 +941,166 @@ function wheel(p,x,y,z,r,w){
  part(p,cylGeo,0x24292b,x,y,z,r,w,r,0,0,Math.PI/2);
  part(p,cylGeo,0x9ba8a6,x,y,z,r*.53,w+.015,r*.53,0,0,Math.PI/2);
 }
+// A proportioned student with articulated limbs and a college uniform.
+const humanSphere=new THREE.SphereGeometry(1,20,16);
+const taperedLimb=new THREE.CylinderGeometry(.78,1,1,16);
+const skinTone=0xb87852,skinLight=0xc58a64,hairColor=0x24201e;
+const shirt=0xf0f0e9,shirtShade=0xd8dedb,khaki=0xb9a879,khakiShade=0xa49468;
+const orange=0xef771b,orangeDark=0xb94d12,shoeBlack=0x202325;
+function humanBall(p,c,x,y,z,sx,sy,sz){
+ return part(p,humanSphere,c,x,y,z,sx,sy,sz);
+}
+function humanRound(p,c,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0){
+ return part(p,roundedUnit,c,x,y,z,sx,sy,sz,rx,ry,rz);
+}
+function humanLink(p,c,a,b,r,depth=1){
+ const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b);
+ const d=end.clone().sub(start),len=d.length();
+ const m=mesh(taperedLimb,c,p);
+ m.position.copy(start).addScaledVector(d,.5);
+ m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());
+ m.scale.set(r,len,r*depth);m.castShadow=true;return m;
+}
+function humanShoe(p,x,y,z){
+ humanRound(p,shoeBlack,x,y,z-.055,.165,.105,.31);
+ humanRound(p,0x363b3c,x,y-.053,z-.055,.17,.035,.32);
+ for(let i=0;i<3;i++)
+  humanRound(p,0x616467,x,y+.049,z-.02-i*.035,.105,.012,.013);
+}
+function humanHand(p,x,y,z,side){
+ humanBall(p,skinTone,x,y,z,.052,.079,.040);
+ humanBall(p,skinLight,x-side*.039,y-.008,z-.018,.019,.045,.022);
+ for(let i=0;i<3;i++)
+  humanBall(p,skinTone,x+(i-1)*.022,y-.052,z-.002,.014,.040,.019);
+}
 function rider(p,seated=false){
- let y=seated?.23:0;
- part(p,ballGeo,0xb97d55,0,1.61+y,0,.19,.23,.19);
- part(p,ballGeo,0x29352e,0,1.76+y,.025,.20,.13,.20);
- B(p,0x3c6874,0,1.19+y,0,.44,.53,.25);
- for(let s of [-1,1]){
-  let arm=B(p,0xb97d55,s*.29,1.14+y,seated?-.17:0,.13,.51,.13);
-  if(seated)arm.rotation.x=.8;else {arm.userData.swing=s;arm.userData.limb=true;}
-  let leg=B(p,0x313e50,s*.13,.56+y,0,.17,.65,.2);
-  if(seated)leg.rotation.x=-.85;else {leg.userData.swing=-s;leg.userData.limb=true;}
-  B(p,0x303632,s*.13,seated?.38:.15,seated?-.25:-.06,.18,.13,.32);
+ const hip=.94;
+ humanBall(p,khaki,0,hip,0,.166,.125,.112);
+ const torso=new THREE.Group();torso.position.y=hip;p.add(torso);
+ if(seated)torso.rotation.x=-.18;
+ const profile=[
+  [.135,.025],[.148,.06],[.153,.16],[.172,.30],[.196,.40],
+  [.191,.45],[.145,.49],[.074,.515]
+ ].map(([x,y])=>new THREE.Vector2(x,y));
+ const body=mesh(new THREE.LatheGeometry(profile,24),shirt,torso);
+ body.scale.z=.64;body.castShadow=true;
+ humanRound(torso,khakiShade,0,.045,0,.29,.055,.205);
+ humanRound(torso,0x806e49,0,.057,-.104,.060,.045,.02);
+ humanLink(torso,skinTone,[0,.48,0],[0,.58,0],.061);
+ humanBall(torso,skinTone,0,.685,-.005,.105,.137,.106);
+ humanBall(torso,skinLight,0,.62,-.038,.079,.082,.072);
+ for(const side of [-1,1]){
+  humanBall(torso,skinTone,side*.104,.675,.0,.024,.043,.027);
+  humanBall(torso,0xe9dfd1,side*.041,.699,-.096,.024,.012,.011);
+  humanBall(torso,0x392b22,side*.040,.698,-.105,.009,.010,.007);
+  humanRound(torso,hairColor,side*.042,.722,-.096,.050,.012,.014,0,0,side*-.08);
  }
+ humanBall(torso,skinLight,0,.665,-.111,.024,.031,.035);
+ humanRound(torso,0x885342,0,.624,-.103,.047,.009,.012);
+ const hair=mesh(new THREE.SphereGeometry(1,24,14,0,Math.PI*2,0,Math.PI*.57),hairColor,torso);
+ hair.position.set(0,.704,.005);hair.scale.set(.112,.126,.114);hair.castShadow=true;
+ for(const side of [-1,1]){
+  humanBall(torso,hairColor,side*.087,.678,.033,.028,.070,.055);
+  humanRound(torso,shirt,side*.057,.493,-.086,.084,.105,.025,0,0,side*.34);
+ }
+ humanRound(torso,orange,0,.471,-.112,.057,.057,.035);
+ const tie=mesh(new THREE.CylinderGeometry(.020,.049,.285,4),orange,torso);
+ tie.position.set(0,.307,-.117);tie.scale.z=.32;tie.castShadow=true;
+ humanRound(torso,orangeDark,0,.18,-.118,.065,.050,.022);
+ for(let y=.12;y<.45;y+=.10)humanBall(torso,shirtShade,0,y,-.102,.009,.009,.009);
+ // Backpack, front pocket, zipper and shoulder straps.
+ humanRound(torso,orange,0,.245,.156,.31,.42,.18);
+ humanRound(torso,orangeDark,0,.215,.249,.245,.23,.075);
+ humanRound(torso,orange,0,.218,.280,.225,.19,.045);
+ humanRound(torso,0xffab4d,0,.306,.297,.18,.012,.013);
+ for(const side of [-1,1]){
+  humanLink(torso,orangeDark,[side*.112,.08,-.094],[side*.144,.44,-.092],.023,.55);
+  humanLink(torso,orange,[side*.144,.44,-.092],[side*.132,.47,.12],.024,.60);
+  humanRound(torso,0xffa249,side*.128,.18,.17,.045,.13,.10);
+ }
+ for(const side of [-1,1]){
+  if(seated){
+   const hipP=[side*.095,hip,0],knee=[side*.14,.61,-.36],ankle=[side*.14,.17,-.20];
+   humanLink(p,khaki,hipP,knee,.094,1.08);humanBall(p,khaki,...knee,.078,.083,.079);
+   humanLink(p,khaki,knee,ankle,.078,1.06);humanShoe(p,...ankle);
+   const shoulder=[side*.184,1.37,-.06],elbow=[side*.27,1.18,-.39],wrist=[side*.31,1.06,-.75];
+   humanBall(p,shirt,...shoulder,.083,.082,.083);
+   humanLink(p,shirt,shoulder,elbow,.077);humanBall(p,shirt,...elbow,.059,.060,.059);
+   humanLink(p,shirt,elbow,wrist,.061);humanHand(p,side*.31,1.04,-.77,side);
+  }else{
+   const leg=new THREE.Group();leg.position.set(side*.091,hip,0);p.add(leg);
+   leg.userData.limb=true;leg.userData.swing=-side;
+   humanLink(leg,khaki,[0,0,0],[0,-.42,0],.089,1.08);
+   humanBall(leg,khaki,0,-.42,0,.073,.083,.076);
+   humanLink(leg,khaki,[0,-.42,0],[0,-.80,0],.074,1.08);
+   humanRound(leg,khakiShade,0,-.79,0,.128,.045,.133);
+   humanShoe(leg,0,-.855,0);
+   const arm=new THREE.Group();arm.position.set(side*.19,1.37,0);p.add(arm);
+   arm.userData.limb=true;arm.userData.swing=side;
+   humanBall(arm,shirt,0,0,0,.079,.080,.083);
+   humanLink(arm,shirt,[0,0,0],[side*.025,-.25,0],.073);
+   humanBall(arm,shirt,side*.025,-.25,0,.057,.062,.057);
+   humanLink(arm,shirt,[side*.025,-.25,0],[side*.030,-.46,0],.057);
+   humanRound(arm,shirtShade,side*.030,-.455,0,.088,.054,.092);
+   humanHand(arm,side*.030,-.52,0,side);
+  }
+ }
+}
+function vehicleObject(parent,kind,yaw=0){
+ const group=new THREE.Group();group.rotation.y=yaw;parent.add(group);
+ for(const p of vehicleParts(kind)){
+  const m=mesh(p.g,p.c,group);p.m.decompose(m.position,m.quaternion,m.scale);m.castShadow=p.shadow;
+ }
+ return group;
 }
 const models={};
 models.walk=new THREE.Group();rider(models.walk);
+// Motorcycle frame, open spoked wheels and controls.
 models.bike=new THREE.Group();
 {
- let p=models.bike;
- wheel(p,0,.42,-.85,.4,.16);wheel(p,0,.42,.82,.4,.2);
- B(p,red,0,.65,.05,.22,.25,1.4);
- let tank=part(p,ballGeo,0xb83f31,0,.94,-.18,.28,.24,.43);
- B(p,0x252b2a,0,1,.35,.43,.13,.64);
- let fork=B(p,0xa9b0a9,0,.78,-.72,.09,.8,.1);fork.rotation.x=-.23;
- B(p,dark,0,1.19,-.64,.78,.07,.08);
- part(p,ballGeo,0xffe4a2,0,1.03,-.79,.17,.16,.13);
- let r=new THREE.Group();r.position.set(0,.15,.22);p.add(r);rider(r,true);
+ const p=models.bike,metal=0xaab4b5,black=0x252b2d;
+ const tireRing=new THREE.TorusGeometry(1,.17,10,36);
+ const rimRing=new THREE.TorusGeometry(1,.055,8,36);
+ function tube(a,b,r,c){
+  const v=new THREE.Vector3(...a),d=new THREE.Vector3(...b).sub(v),len=d.length();
+  const m=mesh(wheelCylinder,c,p);
+  m.position.copy(v).addScaledVector(d,.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());
+  m.scale.set(r,len,r);m.castShadow=true;
+ }
+ function bikeWheel(z){
+  part(p,tireRing,black,0,.42,z,.34,.34,.34,0,Math.PI/2);
+  part(p,rimRing,metal,0,.42,z,.275,.275,.275,0,Math.PI/2);
+  tube([-.10,.42,z],[.10,.42,z],.065,metal);
+  for(let j=0;j<12;j++){
+   const a=j*Math.PI*2/12;
+   tube([0,.42,z],[0,.42+Math.cos(a)*.27,z+Math.sin(a)*.27],.009,metal);
+  }
+ }
+ bikeWheel(-.85);bikeWheel(.82);
+ for(const side of [-1,1]){
+  const x=side*.09;
+  tube([x,.42,-.85],[x,1.13,-.64],.035,metal);
+  tube([x,.42,.82],[x,.67,.06],.042,metal);
+  tube([x,.67,.06],[x,1.03,-.56],.043,red);
+  tube([x,.67,.06],[x,1.04,.50],.04,red);
+  tube([x,1.04,.50],[x,.42,.82],.035,red);
+  tube([side*.17,.50,-.19],[side*.17,.52,.63],.044,metal);
+  tube([0,1.15,-.64],[side*.38,1.19,-.64],.025,metal);
+  humanRound(p,black,side*.36,1.19,-.64,.19,.075,.075);
+  tube([side*.30,1.19,-.64],[side*.35,1.40,-.62],.016,metal);
+  humanBall(p,black,side*.35,1.42,-.62,.075,.050,.038);
+ }
+ humanBall(p,0xb83f31,0,.96,-.19,.235,.205,.40);
+ humanRound(p,black,0,1.055,.37,.36,.12,.63);
+ humanRound(p,0x646e70,0,.71,-.02,.34,.36,.34);
+ for(let y=.58;y<.87;y+=.055)humanRound(p,metal,0,y,-.03,.37,.018,.34);
+ humanBall(p,0xe9d8a3,0,1.035,-.78,.145,.145,.095);
+ humanRound(p,red,0,.82,.79,.20,.10,.20);
+ const r=new THREE.Group();r.position.set(0,.15,.22);p.add(r);rider(r,true);
 }
 models.car=new THREE.Group();
-{
- let p=models.car;
- B(p,0x326d89,0,.68,0,1.8,.65,3.7);
- B(p,0x326d89,0,1.13,.12,1.63,.57,1.95);
- B(p,glass,0,1.42,.1,1.52,.54,1.66);
- B(p,0x326d89,0,1.72,.12,1.62,.14,1.75);
- for(let s of [-1,1]){
-  for(let z of [-1.16,1.16])wheel(p,s*.88,.39,z,.36,.23);
-  B(p,0xffe9a5,s*.59,.76,-1.87,.46,.22,.08);
-  B(p,red,s*.64,.76,1.87,.32,.2,.08);
- }
-}
+vehicleObject(models.car,'Sedan',Math.PI);
 models.auto=new THREE.Group();
 {
  let p=models.auto;
