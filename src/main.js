@@ -25,15 +25,20 @@ box(lawn,-35,-.025,231,150,.08,65);
 const roads=[
  {x:0,z:195,w:900,d:16}, // public road outside campus
  {x:0,z:169,w:17,d:42}, // one common approach
- {x:0,z:150,w:58,d:10}, // split only at the gate
- {x:-20,z:123,w:10,d:42}, // student gate
- {x:30,z:124,w:10,d:42}, // bus gate
+ {x:2.5,z:154,w:57,d:10}, // turn left or right at the main entrance
+ {x:-24,z:126,w:10,d:56}, // student approach beyond the left gate
+ {x:30,z:126,w:10,d:56}, // bus approach beyond the right gate
  {x:3,z:119,w:53,d:9}, // connection to the entrance garden
  {x:-24,z:103,w:10,d:32},
  {x:-45,z:113,w:52,d:8}, // in front of Admin Office
  {x:-49,z:85,w:8,d:50}, // approach before Admin
- {x:-69,z:36,w:12,d:8}, // AB-5 west-facing entrance
- {x:-2,z:96,w:8,d:38}, // side of E-Library entrance
+ {x:-73,z:70,w:7,d:68}, // around the west side of Admin to AB-5
+ {x:-69,z:110,w:12,d:8}, // link from the Admin approach
+ {x:-65,z:36,w:18,d:8}, // AB-5 west-facing entrance
+ {x:-2,z:96,w:8,d:38}, // side of E-Library
+ {x:46,z:96,w:8,d:32}, // rear entrance of the E-Library / AB-4 building
+ {x:65,z:6,w:22,d:8}, // Cafeteria approach
+ {x:67,z:-50,w:26,d:8}, // AB-6 approach entrance
  {x:41,z:80,w:90,d:8}, // left of E-Library, towards AB-2
  {x:55,z:63,w:8,d:38}, // turn north from E-Library towards AB-2
  {x:61,z:49,w:16,d:8}, // AB-2 west-facing entrance
@@ -187,6 +192,8 @@ function faceBuilding(x,z,w,d,h,label,angle,kind='glass'){
 // Looking into campus from the road: Admin on the left, E-Library on the right.
 faceBuilding(-61,96,22,14,12,'Admin Office',Math.PI/2,'red');
 faceBuilding(15,96,24,14,12,'E-Library',-Math.PI/2,'glass');
+// The rear wing shares its wall with E-Library at x=22.
+faceBuilding(31,96,24,18,14,'AB-4',Math.PI/2,'red');
 // The circular garden between the facing entrances.
 const gardenX=-24,gardenZ=96;
 const roundGeo=new THREE.CylinderGeometry(1,1,1,64);
@@ -210,8 +217,37 @@ rotateStructure(85,49,-Math.PI/2,()=>{
 });
 faceBuilding(-49,36,28,18,16,'Computer Centre AB-5',-Math.PI/2,'red');
 block(8,25,30,20,16,'M Block');
-entranceBlock(88,15,28,20,12,'Annapurna');
-entranceBlock(87,-50,28,22,16,'AB-4','red');
+// Cafeteria has a curved glazed facade and a pointed, overhanging roof.
+function cafeteria(x,z){
+ const body=new THREE.CylinderGeometry(1,1,1,40);
+ stamp(body,curb,x,.12,z,11,.22,8);
+ stamp(body,glass,x,4.1,z,9,7.8,6.7,0,0,0,true);
+ for(const y of [.5,4.1,7.9])stamp(body,trim,x,y,z,9.25,.32,6.95);
+ for(let i=0;i<28;i++){
+  const a=i*Math.PI*2/28;
+  box(0xb0b6ad,x+9.04*Math.cos(a),4.1,z+6.74*Math.sin(a),.14,7.7,.14);
+ }
+ const verts=[],indices=[];
+ for(let i=0;i<=32;i++){
+  const t=i/32, width=8.3*Math.pow(Math.sin(Math.PI*t),.8);
+  for(let j=0;j<=16;j++){
+   const u=j/8-1;
+   verts.push(x+(t-.5)*24,8.2+2.5*Math.sin(Math.PI*t)*Math.sqrt(Math.max(0,1-u*u)),z+u*width);
+   if(i<32&&j<16){const k=i*17+j;indices.push(k,k+17,k+1,k+1,k+17,k+18);}
+  }
+ }
+ const roof=new THREE.BufferGeometry();
+ roof.setIndex(indices);roof.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));roof.computeVertexNormals();
+ scene.add(new THREE.Mesh(roof,new THREE.MeshStandardMaterial({color:0xc7c4ac,roughness:.65,side:THREE.DoubleSide})));
+ box(dark,x-9.02,1.9,z,.16,3.5,3.6);
+ box(glass,x-9.13,1.9,z,.12,3.2,3.25);
+ box(trim,x-10,.18,z,4,.22,5);
+ sign('CAFETERIA',x-9.25,4.4,z,5.5,1.15,-Math.PI/2,'#a84d3b','#fff0cf');
+ obstacles.push({x,z,w:18,d:13.4});
+ landmarks.push({x,z,w:20,d:15,label:'Cafeteria'});
+}
+cafeteria(88,6);
+faceBuilding(87,-50,28,22,16,'AB-6',-Math.PI/2,'red');
 block(11,-94,36,23,12,'Auditorium');
 angledBlock(-39,-147,12,14,'Faculty Block A');
 angledBlock(-2,-163,12,14,'Faculty Block B');
@@ -249,8 +285,9 @@ function steelGate(x,z,label){
   obstacles.push({x:gx,z:gz,w:.22,d:4.5});
  }
 }
-steelGate(-20,145,'Student entry');
-steelGate(30,145,'Bus entry');
+// Gate faces oppose each other across the common approach.
+rotateStructure(-15,154,Math.PI/2,()=>steelGate(-15,154,'Student entry'));
+rotateStructure(20,154,-Math.PI/2,()=>steelGate(20,154,'Bus entry'));
 function standingGuard(x,z,angle=0){
  // Local forward is +Z.
  const c=Math.cos(angle),s=Math.sin(angle);
@@ -270,7 +307,10 @@ function standingGuard(x,z,angle=0){
  }
  obstacles.push({x,z,w:.65,d:.55});
 }
-for(const x of [-23.5,-16.5,26.5,33.5])standingGuard(x,149,0);
+for(const z of [151,157]){
+ standingGuard(-11.5,z,Math.PI/2);
+ standingGuard(16.5,z,-Math.PI/2);
+}
 function seatedGuard(x,z){
  // Seated facing the computer, towards the front window.
  box(0x354347,x,.53,z,.56,.16,.55);
@@ -321,8 +361,11 @@ function gateOffice(x,z,label,guardRoom=false){
   for(const side of [-1,1])box(0x647f71,sx+side*.48,.73,z-.35,.91,.18,.82);
  }
 }
-gateOffice(-37,140,'GUARD ROOM',true);
-gateOffice(43,140,'TRANSPORT OFFICE');
+// Offices touch the road-side gate pillars.
+gateOffice(-19.5,164,'GUARD ROOM',true);
+gateOffice(24.5,164,'TRANSPORT OFFICE');
+box(cream,-15,1.5,160,1,3,1.8,0,true);
+box(cream,20,1.5,160,1,3,1.8,0,true);
 // Landscaped greenery behind the university sign.
 box(curb,0,.15,131,16,.25,10);
 box(0x83a94e,0,.32,131,15.4,.18,9.4);
@@ -370,13 +413,32 @@ box(0x264945,-56,4.1,220,26,4.2,.35);
 sign('INVERTIS UNIVERSITY',-56,4.8,219.79,25,2.2,Math.PI,'#244a60','#ffffff');
 sign('CAMPUS PARKING',-56,2.9,219.78,18,1.3,Math.PI,'#264945','#f1e7c4');
 obstacles.push({x:-56,z:220,w:26,d:.5});
-for(let side of [-1,1]){
- for(let z=-328;z<=154;z+=8){
-  box(red,side*146,1,z,.5,2,.5);
-  box(0x607568,side*146,.8,z+4,.14,.14,8);
-  box(0x607568,side*146,1.5,z+4,.14,.14,8);
+// Low masonry boundary with pillars and steel rails.
+function boundary(x1,z1,x2,z2){
+ const dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz);
+ const x=(x1+x2)/2,z=(z1+z2)/2,alongX=Math.abs(dx)>Math.abs(dz);
+ const w=alongX?len:.42,d=alongX?.42:len;
+ box(cream,x,.53,z,w,1.05,d,0,true);
+ box(trim,x,1.08,z,alongX?len:.56,.14,alongX?.56:len);
+ for(const y of [1.42,1.85])box(steel,x,y,z,alongX?len:.10,.09,alongX?.10:len);
+ const n=Math.ceil(len/6);
+ for(let i=0;i<=n;i++){
+  const px=x1+dx*i/n,pz=z1+dz*i/n;
+  box(cream,px,1,pz,.72,2,.72,0,true);
+  box(trim,px,2.04,pz,.88,.16,.88);
  }
+ obstacles.push({x,z,w:alongX?len:.8,d:alongX?.8:len});
 }
+boundary(-146,-334,-146,160);
+boundary(146,-334,146,160);
+boundary(-146,-334,146,-334);
+boundary(-146,160,-25,160);
+boundary(29,160,146,160);
+// Parking enclosure leaves an opening on the east side at the crossing.
+boundary(-95,220,-95,254);
+boundary(-95,254,-17,254);
+boundary(-95,220,-17,220);
+boundary(-17,230,-17,254);
 function tree(x,z){
  let h=3+rand()*2.8, r=1.5+rand()*1.5;
  stamp(cylGeo,0x765d40,x,h/2,z,.22,h,.22,0,0,0,true);
@@ -387,7 +449,7 @@ function tree(x,z){
 }
 for(let i=0;i<750;i++){
  let x=(rand()-.5)*282,z=-328+rand()*480;
- if(inRoad(x,z,5)||landmarks.some(b=>Math.abs(x-b.x)<b.w/2+5&&Math.abs(z-b.z)<b.d/2+6))continue;
+ if(Math.abs(x)>141||z< -328||inRoad(x,z,5)||landmarks.some(b=>Math.abs(x-b.x)<b.w/2+5&&Math.abs(z-b.z)<b.d/2+6))continue;
  if(z>132&&x>-45&&x<50)continue;
  if(x>46&&x<123&&z>107&&z<154)continue;
  if(obstacles.some(o=>Math.abs(x-o.x)<o.w/2+3&&Math.abs(z-o.z)<o.d/2+3))continue;
