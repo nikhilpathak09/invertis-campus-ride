@@ -43,7 +43,7 @@ const roads=[
  {x:55,z:63,w:8,d:38}, // turn north from E-Library towards AB-2
  {x:61,z:49,w:16,d:8}, // AB-2 west-facing entrance
  {x:54,z:124,w:48,d:9}, // bus stand access
- {x:-102,z:110,w:64,d:6}, // Club 5500 exit towards the road behind Admin
+ {x:-43,z:127,w:6,d:32}, // Club 5500 exit towards the Admin road
  {x:3,z:132,w:47,d:22}, // paved area between the entrance lanes
  {x:0,z:218,w:13,d:46}, // crossing to the opposite parking
  {x:-25,z:224,w:50,d:9},
@@ -391,10 +391,10 @@ function gateOffice(x,z,label,guardRoom=false){
   for(const side of [-1,1])box(0x647f71,sx+side*.48,.73,z-.35,.91,.18,.82);
  }
 }
-// Guard Room facades are swapped; Transport Office faces the campus.
-gateOffice(-19.5,164,'GUARD ROOM',true); // swapped road and gate facades
+// Guard Room turns right; Transport Office faces the campus.
+rotateStructure(-19.5,164,Math.PI/2,()=>gateOffice(-19.5,164,'GUARD ROOM',true));
 rotateStructure(19,164,Math.PI,()=>gateOffice(19,164,'TRANSPORT OFFICE'));
-box(cream,-15,1.5,160,1,3,1.8,0,true);
+box(cream,-15.7,1.5,160.8,1.8,3,2.4,0,true);
 box(cream,20,1.5,160,1,3,1.8,0,true);
 // Fill the spaces between the university board and the gate pillars.
 function entranceLink(x1,z1,x2,z2){
@@ -442,8 +442,9 @@ function atmKiosk(x,z){
  obstacles.push({x,z:z-2.1,w:4.6,d:.3},{x:x-2.2,z,w:.3,d:4.3},{x:x+2.2,z,w:.3,d:4.3});
  landmarks.push({x,z,w:4.6,d:4.3,label:'ATM'});
 }
-// Shared wall with the Transport Office. The ATM opens toward the main road.
-atmKiosk(12.7,166.6);
+// The ATM opens toward the main entrance and adjoins the Transport Office.
+rotateStructure(12.7,166.6,-Math.PI/2,()=>atmKiosk(12.7,166.6));
+box(cream,14.95,1.5,166.6,.35,3,4.3,0,true);
 box(curb,15.5,.10,170.1,16,.18,2.5);
 // Club 5500 covered parking, on the student side of the entrance.
 function clubCar(x,z,type){
@@ -499,8 +500,10 @@ function clubParking(x,z){
  types.forEach((type,i)=>clubCar(x-9.6+i*4.8,z,type));
  landmarks.push({x,z,w:26,d:15,label:'Club 5500 Covered Parking'});
 }
-// The covered bays sit along the west boundary and open east toward Admin.
-rotateStructure(-137.5,110,Math.PI/2,()=>clubParking(-137.5,110));
+// The covered bays sit beside the Guard Room, inside the front boundary.
+// Their exit faces the road leading toward Admin.
+rotateStructure(-42.5,150,Math.PI,()=>clubParking(-42.5,150));
+sign('CLUB 5500',-29.1,3.15,150,7,.72,Math.PI/2,'#244a60','#ffffff');
 // Paved entrance area, with clear access between the two gates.
 // Bus stand beside Transport Office, east of E-Library.
 const busLot={x:84,z:130,w:70,d:40};
