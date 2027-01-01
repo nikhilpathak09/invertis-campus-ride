@@ -60,7 +60,12 @@ const roads=[
  {x:-25,z:224,w:50,d:9},
  {x:-75,z:8,w:11,d:100},
  {x:-45,z:57,w:65,d:10},
- {x:15,z:0,w:185,d:10},
+ {x:-57.5,z:0,w:40,d:10}, // west campus road
+ {x:70,z:0,w:76,d:10}, // east campus road
+ {x:8,z:-12,w:94,d:7}, // road between M Block ground and Auditorium
+ {x:-37,z:0,w:5,d:29}, // connect the west road around the ground
+ {x:-37,z:33,w:5,d:42}, // road beyond the M Block side ground
+ {x:11,z:-18,w:6,d:6}, // Auditorium entrance directly off the road
  {x:-23,z:-201,w:10,d:40},
  {x:-23,z:-90,w:10,d:195},
  {x:55,z:-20,w:10,d:190},
@@ -77,7 +82,6 @@ const roads=[
  {x:52.5,z:-145,w:17,d:6}, // Annapurna approach
  {x:-35,z:-48,w:27,d:7}, // Workshop & Incubation approach
  {x:-79.5,z:90,w:12,d:6}, // Admin rear entrance
- {x:-10,z:28,w:5,d:38}, // M Block ground walkway
  {x:-10,z:60,w:5,d:42}, // connect M Block to the campus loop
  {x:-24,z:84,w:28,d:7}, // loop back to Admin and AB-5
  {x:-24,z:88,w:7,d:9},
@@ -189,7 +193,7 @@ function block(x,z,w,d,h,label,main=false){
  box(curb,x,.04,z,w+3,.08,d+3);
  const floors=Math.max(1,Math.round(h/4)),step=h/floors;
  const hasStairs=w>=11&&d>=8&&floors>1;
- const L=Math.min(6,d-2),stairX=x-w/2+1.65;
+ const L=Math.min(6,d-2),stairX=label==='AB-2'?x:x-w/2+1.65;
  const hole=hasStairs?{x:stairX,z,w:2.65,d:L-1}:null;
  floorRegions.push({x,z,w,d,step,floors});
  for(let f=0;f<floors;f++){
@@ -296,11 +300,16 @@ function classroomFurniture(x,z,y,w,d){
  box(0x344c43,x,y+1.9,z-d/2+.18,Math.min(5,w-1),1.45,.08);
  box(0x8c7659,x,y+1.14,z-d/2+.24,Math.min(5,w-1),.08,.18);
 }
-function classroomRail(x,z,d,y){
- box(trim,x,y+.10,z,.23,.20,d);
- for(const h of [.48,1.08])box(steel,x,y+h,z,.07,.065,d);
- for(let t=-d/2+.12;t<d/2;t+=.48)box(steelEdge,x,y+.64,z+t,.045,.91,.045);
- obstacles.push({x,z,w:.18,d,minY:y,maxY:y+1.12});
+function classroomRail(x,z,d,y,ground=false){
+ // Leave access gaps at both ends of the ground-floor gallery.
+ const spans=ground?[[-d/2+2.6,d/2-2.6]]:[[-d/2,d/2]];
+ for(const [a,b] of spans){
+  const mid=z+(a+b)/2,len=b-a;
+  box(trim,x,y+.10,mid,.23,.20,len);
+  for(const h of [.48,1.08])box(steel,x,y+h,mid,.07,.065,len);
+  for(let t=a+.12;t<b;t+=.48)box(steelEdge,x,y+.64,z+t,.045,.91,.045);
+  obstacles.push({x,z:mid,w:.18,d:len,minY:y,maxY:y+1.12});
+ }
 }
 function courtyard(x,z){
  // The rear section connects both wings and contains the stairs.
@@ -309,10 +318,11 @@ function courtyard(x,z){
   const y=f*4+.20;
   for(const dx of [-23.8,-12, -8,-4,0,4,8,12,23.8])
    box(trim,x+dx,y+1.9,z+7,.22,3.8,.24);
-  if(f>0){
-   for(const h of [.48,1.08])box(steel,x,y+h,z+7,23.6,.065,.07);
-   for(let dx=-11.6;dx<11.7;dx+=.48)box(steelEdge,x+dx,y+.64,z+7,.045,.91,.045);
-   obstacles.push({x,z:z+7,w:23.6,d:.18,minY:y,maxY:y+1.12});
+  const spans=f>0?[[-11.8,11.8]]:[[-11.8,-2.3],[2.3,11.8]];
+  for(const [a,b] of spans){
+   for(const h of [.48,1.08])box(steel,x+(a+b)/2,y+h,z+7,b-a,.065,.07);
+   for(let dx=a+.12;dx<b;dx+=.48)box(steelEdge,x+dx,y+.64,z+7,.045,.91,.045);
+   obstacles.push({x:x+(a+b)/2,z:z+7,w:b-a,d:.18,minY:y,maxY:y+1.12});
   }
  }
  const wingZ=z+22;
@@ -329,12 +339,12 @@ function courtyard(x,z){
     const rz=z+7+(j+.5)*7.5;
     wallWithDoors(doorX,rz,7.5,false,y,3.8,[[0,1.35]]);
     if(j>0)wallPiece((outer+doorX)/2,z+7+j*7.5,Math.abs(outer-doorX),.24,y,3.8);
-    const n=f*10+(side<0?1+j:10-j);
+    const n=f*10+(side<0?10-j:1+j);
     roomSign(String(n),doorX-side*.18,y+2.95,rz,side<0?Math.PI/2:-Math.PI/2);
     classroomFurniture((outer+doorX)/2,rz,y,Math.abs(outer-doorX),7.25);
    }
    // Open gallery faces the courtyard.
-   if(f>0)classroomRail(inner,wingZ,30,y);
+   classroomRail(inner,wingZ,30,y,f===0);
    for(let dz=-14;dz<=14;dz+=3.75){
     box(trim,inner,y+1.9,wingZ+dz,.23,3.8,.23);
     box(glass,outer+side*.18,y+1.8,wingZ+dz,.12,2.15,2.35);
@@ -352,7 +362,7 @@ function courtyard(x,z){
    wallWithDoors(rx,z+3,11.5,true,y,3.8,[[0,1.4]]);
    wallPiece(x+side*2.65,z-2, .24,9.8,y,3.8);
    wallPiece(x+side*14.15,z-2,.24,9.8,y,3.8);
-   roomSign(String(f*10+(side<0?5:6)),rx,y+2.95,z+3.18,0);
+   roomSign(String(f*10+(side<0?6:5)),rx,y+2.95,z+3.18,0);
    classroomFurniture(rx,z-2.0,y,11.2,9.3);
   }
  }
@@ -575,7 +585,8 @@ function campusField(x,z,w,d,label='M Block Ground'){
   box(0x79a34d,x,.146,z-d/2+(i+.5)*d/10,w,.012,d/10);
  landmarks.push({x,z,w,d,label});
 }
-campusField(-26.5,28,25,38,'M Block Ground');
+campusField(-21.5,25,26,26,'M Block Side Ground');
+campusField(8,4.8,29,20,'M Block Rear Ground');
 campusField(-48,-86,30,29,'Workshop & Incubation Ground');
 // Cafeteria has a curved glazed facade and a pointed, overhanging roof.
 function cafeteria(x,z){
@@ -607,8 +618,60 @@ function cafeteria(x,z){
  landmarks.push({x,z,w:20,d:15,label:'Cafeteria'});
 }
 cafeteria(88,6);
+// Open garden gazebos on either side of the cafeteria.
+const gazeboBase=new THREE.CylinderGeometry(1,1,1,8);
+const gazeboRoof=new THREE.CylinderGeometry(.23,1,1,8);
+function cafeteriaGazebo(x,z,label){
+ const white=0xf0e5d2,roof=0xd8c9ac,wood=0x866447;
+ stamp(roundGeo,curb,x,.06,z,3.95,.10,3.95);
+ stamp(roundGeo,lawn,x,.12,z,3.82,.06,3.82);
+ stamp(gazeboBase,curb,x,.22,z,3.15,.22,3.15,Math.PI/8);
+ stamp(gazeboBase,white,x,.35,z,3.03,.10,3.03,Math.PI/8);
+ const points=[];
+ for(let i=0;i<8;i++){
+  const a=Math.PI/8+i*Math.PI/4;
+  points.push([x+2.64*Math.sin(a),z+2.64*Math.cos(a)]);
+ }
+ for(let i=0;i<8;i++){
+  const [ax,az]=points[i],[bx,bz]=points[(i+1)%8];
+  box(white,ax,1.85,az,.19,2.95,.19,0,true);
+  box(white,ax,.55,az,.29,.27,.29);
+  if(i===5)continue; // open entrance facing the cafeteria approach
+  const dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz),yaw=-Math.atan2(dz,dx);
+  const mx=(ax+bx)/2,mz=(az+bz)/2;
+  for(const y of [.57,1.35])box(white,mx,y,mz,len,.10,.10,yaw);
+  for(let j=1;j<7;j++){
+   const t=j/7;
+   box(white,ax+dx*t,.95,az+dz*t,.065,.76,.065);
+  }
+  // Short collision segments follow the railing without closing the doorway.
+  const count=5;
+  for(let j=0;j<count;j++){
+   const t=(j+.5)/count;
+   obstacles.push({x:ax+dx*t,z:az+dz*t,w:Math.abs(dx)/count+.09,d:Math.abs(dz)/count+.09,minY:.4,maxY:1.4});
+  }
+ }
+ stamp(gazeboBase,white,x,3.28,z,3.25,.22,3.25,Math.PI/8,0,0,true);
+ stamp(gazeboRoof,roof,x,3.72,z,3.35,.78,3.35,Math.PI/8,0,0,true);
+ stamp(gazeboBase,white,x,4.13,z,.85,.14,.85,Math.PI/8);
+ stamp(ballGeo,roof,x,4.28,z,.17,.22,.17);
+ // A wooden bench with a backrest inside the gazebo.
+ const bx=x+.65,bz=z;
+ box(wood,bx,.85,bz,.53,.12,2.05);
+ box(wood,bx+.24,1.17,bz,.10,.48,2.05);
+ for(const dz of [-.75,.75]){
+  box(steel,bx,.62,bz+dz,.40,.43,.10);
+  box(steel,bx+.23,1.05,bz+dz,.07,.58,.07);
+ }
+ obstacles.push({x:bx,z:bz,w:.58,d:2.1,minY:.4,maxY:1.42});
+ landmarks.push({x,z,w:7.8,d:7.8,label});
+}
+cafeteriaGazebo(87,-10,'Cafeteria North Hut');
+cafeteriaGazebo(87,19.5,'Cafeteria South Hut');
 faceBuilding(87,-50,28,22,16,'AB-6',-Math.PI/2,'red');
-block(11,-94,36,23,12,'Auditorium');
+block(11,-31.5,36,23,12,'Auditorium');
+box(curb,11,.09,-18,6.5,.12,5);
+box(road,11,.16,-18,5.8,.07,5);
 angledBlock(-39,-147,12,14,'Faculty Block A');
 angledBlock(-2,-163,12,14,'Faculty Block B');
 angledBlock(32,-155,12,14,'Faculty Block C');
@@ -628,9 +691,10 @@ function workshopRear(x,z){
  }
  box(trim,x,3.15,back-.8,5.5,.28,2.0);
  sign('CSED',x,11.75,back-.26,5.4,1.6,Math.PI,'#244b78','#ffffff');
- sign('WORKSHOP & INCUBATION',x,3.18,back-1.82,5.0,.72,Math.PI,'#244b78','#ffffff');
 }
 workshopRear(-49,-61);
+sign('INVERTIS INNOVATION & INCUBATION',-49,11.7,-52.18,15,1.25,0,'#f2dfc1','#a33229');
+sign('WORK SHOP',-49,4.5,-50.56,6.5,.95,0,'#f2dfc1','#a33229');
 faceBuilding(73,-143,16,24,12,'Annapurna',-Math.PI/2,'red');
 // Additional buildings along the northern campus road.
 faceBuilding(82,-188,16,20,12,'Campus Building C',-Math.PI/2);
