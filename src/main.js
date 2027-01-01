@@ -148,7 +148,7 @@ for(let r of roads){
   box(0xe8d79a,x,.095,z,vertical?.13:3.4,.012,vertical?3.4:.13);
  }
 }
-const obstacles=[], landmarks=[], floorRegions=[], stairRoutes=[], npcSpawns=[];
+const obstacles=[], landmarks=[], floorRegions=[], stairRoutes=[], classTiers=[], npcSpawns=[];
 function sign(text,x,y,z,w,h,angle=0,bg='#264945',fg='#f1e7c4'){
  let c=document.createElement('canvas');c.width=1024;c.height=256;let ctx=c.getContext('2d');ctx.fillStyle=bg;ctx.fillRect(0,0,1024,256);ctx.strokeStyle=fg;ctx.lineWidth=7;ctx.strokeRect(12,12,1000,232);ctx.fillStyle=fg;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 66px system-ui';ctx.fillText(text,512,132,950);
  let t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;let s=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:t,side:THREE.DoubleSide}));s.position.set(x,y,z);s.rotation.y=angle;scene.add(s);
@@ -159,12 +159,12 @@ function wallPiece(x,z,w,d,y,h,c=cream){
  box(c,x,y+h/2,z,w,h,d,0,true);
  obstacles.push({x,z,w,d,minY:y,maxY:y+h});
 }
-function wallWithDoors(x,z,length,alongX,y,h,doors=[]){
+function wallWithDoors(x,z,length,alongX,y,h,doors=[],color=cream){
  const thick=.30,sorted=doors.map(v=>[v[0]-v[1]/2,v[0]+v[1]/2]).sort((a,b)=>a[0]-b[0]);
  let cursor=-length/2;
  function piece(a,b,base,height){
   if(b<=a)return;
-  wallPiece(x+(alongX?(a+b)/2:0),z+(alongX?0:(a+b)/2),alongX?b-a:thick,alongX?thick:b-a,base,height);
+  wallPiece(x+(alongX?(a+b)/2:0),z+(alongX?0:(a+b)/2),alongX?b-a:thick,alongX?thick:b-a,base,height,color);
  }
  for(const [lo,hi] of sorted){
   const l=Math.max(-length/2,lo),r=Math.min(length/2,hi);
@@ -196,25 +196,26 @@ function block(x,z,w,d,h,label,main=false){
   const y=f*step+.10;
   floorSlab(x,z,w,d,y,f?hole:null);
   let front=[[0,Math.min(3.2,w-1)]],back=[];
-  if(label==='Admin Office')back=[[0,3.2]];
-  if(label==='AB-2'){front=[[-14,2.8],[0,3.2],[14,2.8]];}
+  if(label==='Admin Office'||label==='Workshop & Incubation')back=[[0,3.2]];
+  if(label==='AB-2'){front=[[-18,11.6],[0,23.6],[18,11.6]];}
   if(label.includes('AB-2')&&label.includes('Wing'))back=[[0,2.8]];
-  wallWithDoors(x,z+d/2,w,true,y,step,front);
-  wallWithDoors(x,z-d/2,w,true,y,step,back);
-  wallWithDoors(x-w/2,z,d,false,y,step);
-  wallWithDoors(x+w/2,z,d,false,y,step);
+  const wallColor=label==='M Block'?0xe8e2d6:cream;
+  wallWithDoors(x,z+d/2,w,true,y,step,front,wallColor);
+  wallWithDoors(x,z-d/2,w,true,y,step,back,wallColor);
+  wallWithDoors(x-w/2,z,d,false,y,step,[],wallColor);
+  wallWithDoors(x+w/2,z,d,false,y,step,[],wallColor);
   const yy=y+1.8;
   for(let xx=-w/2+2;xx<w/2-1;xx+=3.5){
    for(const side of [-1,1]){
     const openings=side===1?front:back;
     if(openings.some(([cx,ww])=>Math.abs(xx-cx)<ww/2+1.25))continue;
-    box(red,x+xx,yy,z+side*(d/2+.17),2.45,2.45,.12);
+    box(label==='M Block'?trim:red,x+xx,yy,z+side*(d/2+.17),2.45,2.45,.12);
     box(glass,x+xx,yy+.05,z+side*(d/2+.24),2.05,2.05,.12);
     box(trim,x+xx,yy-.98,z+side*(d/2+.34),2.5,.16,.42);
    }
   }
   for(let zz=-d/2+2;zz<d/2-1;zz+=3.5)for(const side of [-1,1]){
-   box(red,x+side*(w/2+.17),yy,z+zz,.12,2.45,2.45);
+   box(label==='M Block'?trim:red,x+side*(w/2+.17),yy,z+zz,.12,2.45,2.45);
    box(glass,x+side*(w/2+.24),yy+.05,z+zz,.12,2.05,2.05);
   }
   if(hasStairs&&f<floors-1){
@@ -268,34 +269,94 @@ function entranceBlock(x,z,w,d,h,label,kind='glass'){
  }
  if(kind==='red')for(let dx of [-5,5])box(0xb43232,x+dx,h/2,z+d/2+.25,.65,h-1,.25);
 }
-function courtyard(x,z){
- // Four rooms in each wing and two in the rear section per floor.
- block(x,z,36,11,16,'AB-2');
- block(x-14,z+14,8,19,16,'AB-2 West Wing');
- block(x+14,z+14,8,19,16,'AB-2 East Wing');
- box(lawn,x,.08,z+15,18,.1,19);
- box(curb,x,.15,z+15,3,.08,20);
- for(let f=0;f<4;f++){
-  const y=f*4+.20,base=f*10;
-  for(const side of [-1,1]){
-   const wx=x+side*14, corridorX=wx-side*2.25;
-   // Corridor along the courtyard; room doors open onto it.
-   for(let j=0;j<4;j++){
-    const rz=z+5+(j+.5)*4.75;
-    wallWithDoors(corridorX,rz,4.75,false,y,3.8,[[0,1.3]]);
-    if(j>0)wallPiece(wx+side*.85,z+5+j*4.75,5.9,.24,y,3.8);
-    const n=base+(side<0?1+j:10-j);
-    roomSign(String(n),corridorX-side*.18,y+2.95,rz,side<0?Math.PI/2:-Math.PI/2);
+// Desks and attached benches, with a wider middle section and two side sections.
+function classroomFurniture(x,z,y,w,d){
+ const wood=0x584238,edge=0x392b25,frame=0x9a9d97;
+ const centerW=3.35,sideW=1.38,aisle=.58;
+ for(let row=0;row<7;row++){
+  const rz=z-d/2+1.30+row*(d-2.05)/6;
+  const depth=(d-2.05)/6,height=(row+1)*.10;
+  box(0xd5cbb8,x,y+height/2,rz,w-.30,height,depth+.02);
+  classTiers.push({x,z:rz,w:w-.30,d:depth+.02,base:y-.20,height});
+  const deskY=y+height;
+  for(const [dx,width] of [[0,centerW],[-(centerW/2+aisle+sideW/2),sideW],[(centerW/2+aisle+sideW/2),sideW]]){
+   const bx=x+dx;
+   box(wood,bx,deskY+.78,rz-.12,width,.095,.49);
+   box(edge,bx,deskY+.65,rz-.34,width,.20,.07);
+   box(wood,bx,deskY+.43,rz+.39,width,.085,.30);
+   for(const leg of [-1,1]){
+    const lx=bx+leg*(width/2-.14);
+    box(frame,lx,deskY+.37,rz-.12,.055,.74,.065);
+    box(frame,lx,deskY+.21,rz+.39,.055,.42,.065);
+    box(frame,lx,deskY+.05,rz+.13,.085,.065,.92);
    }
-  }
-  for(const side of [-1,1]){
-   const rx=x+side*7;
-   wallWithDoors(rx,z+1.2,5.4,true,y,3.8,[[0,1.4]]);
-   wallPiece(x+side*4.25,z-1.7,.24,5.8,y,3.8);
-   roomSign(String(base+(side<0?5:6)),rx,y+2.95,z+1.39,0);
+   obstacles.push({x:bx,z:rz+.02,w:width,d:.92,minY:deskY,maxY:deskY+.83});
   }
  }
- sign('AB-2',x,12,z+5.8,4,1.5,0,'#f2dfc1','#9a332b');
+ box(0x344c43,x,y+1.9,z-d/2+.18,Math.min(5,w-1),1.45,.08);
+ box(0x8c7659,x,y+1.14,z-d/2+.24,Math.min(5,w-1),.08,.18);
+}
+function classroomRail(x,z,d,y){
+ box(trim,x,y+.10,z,.23,.20,d);
+ for(const h of [.48,1.08])box(steel,x,y+h,z,.07,.065,d);
+ for(let t=-d/2+.12;t<d/2;t+=.48)box(steelEdge,x,y+.64,z+t,.045,.91,.045);
+ obstacles.push({x,z,w:.18,d,minY:y,maxY:y+1.12});
+}
+function courtyard(x,z){
+ // The rear section connects both wings and contains the stairs.
+ block(x,z,48,14,16,'AB-2');
+ for(let f=0;f<4;f++){
+  const y=f*4+.20;
+  for(const dx of [-23.8,-12, -8,-4,0,4,8,12,23.8])
+   box(trim,x+dx,y+1.9,z+7,.22,3.8,.24);
+  if(f>0){
+   for(const h of [.48,1.08])box(steel,x,y+h,z+7,23.6,.065,.07);
+   for(let dx=-11.6;dx<11.7;dx+=.48)box(steelEdge,x+dx,y+.64,z+7,.045,.91,.045);
+   obstacles.push({x,z:z+7,w:23.6,d:.18,minY:y,maxY:y+1.12});
+  }
+ }
+ const wingZ=z+22;
+ for(const side of [-1,1]){
+  const wx=x+side*18,outer=x+side*24,inner=x+side*12,doorX=wx-side*3.7;
+  landmarks.push({x:wx,z:wingZ,w:12,d:30,label:'AB-2 '+(side<0?'West':'East')+' Wing'});
+  floorRegions.push({x:wx,z:wingZ,w:12,d:30,step:4,floors:4});
+  for(let f=0;f<4;f++){
+   const y=f*4+.20;
+   floorSlab(wx,wingZ,12,30,f*4+.10,null);
+   wallWithDoors(outer,wingZ,30,false,y,3.8);
+   wallWithDoors(wx,z+37,12,true,y,3.8,[[0,2.8]]);
+   for(let j=0;j<4;j++){
+    const rz=z+7+(j+.5)*7.5;
+    wallWithDoors(doorX,rz,7.5,false,y,3.8,[[0,1.35]]);
+    if(j>0)wallPiece((outer+doorX)/2,z+7+j*7.5,Math.abs(outer-doorX),.24,y,3.8);
+    const n=f*10+(side<0?1+j:10-j);
+    roomSign(String(n),doorX-side*.18,y+2.95,rz,side<0?Math.PI/2:-Math.PI/2);
+    classroomFurniture((outer+doorX)/2,rz,y,Math.abs(outer-doorX),7.25);
+   }
+   // Open gallery faces the courtyard.
+   if(f>0)classroomRail(inner,wingZ,30,y);
+   for(let dz=-14;dz<=14;dz+=3.75){
+    box(trim,inner,y+1.9,wingZ+dz,.23,3.8,.23);
+    box(glass,outer+side*.18,y+1.8,wingZ+dz,.12,2.15,2.35);
+   }
+  }
+  box(red,wx,16.35,wingZ,12.6,.60,30.6,0,true);
+  box(trim,wx,16.75,wingZ,12.8,.20,30.8);
+ }
+ box(lawn,x,.08,z+22,24,.10,30);
+ box(curb,x,.15,z+22,3,.08,30);
+ for(let f=0;f<4;f++){
+  const y=f*4+.20;
+  for(const side of [-1,1]){
+   const rx=x+side*8.4;
+   wallWithDoors(rx,z+3,11.5,true,y,3.8,[[0,1.4]]);
+   wallPiece(x+side*2.65,z-2, .24,9.8,y,3.8);
+   wallPiece(x+side*14.15,z-2,.24,9.8,y,3.8);
+   roomSign(String(f*10+(side<0?5:6)),rx,y+2.95,z+3.18,0);
+   classroomFurniture(rx,z-2.0,y,11.2,9.3);
+  }
+ }
+ sign('AB-2',x,12,z+7.3,4,1.5,0,'#f2dfc1','#9a332b');
 }
 const roomTextures=new Map();
 function roomSign(text,x,y,z,angle){
@@ -350,7 +411,7 @@ function angledBlock(x,z,r,h,label){
 // Rotate a complete facade and its collision bounds around its center.
 function rotateStructure(x,z,angle,create){
  const counts=new Map([...batches].map(([key,b])=>[key,b.matrices.length]));
- const childCount=scene.children.length, obstacleCount=obstacles.length, landmarkCount=landmarks.length, floorCount=floorRegions.length, stairCount=stairRoutes.length, npcCount=npcSpawns.length;
+ const childCount=scene.children.length, obstacleCount=obstacles.length, landmarkCount=landmarks.length, floorCount=floorRegions.length, stairCount=stairRoutes.length, tierCount=classTiers.length, npcCount=npcSpawns.length;
  create();
  const transform=new THREE.Matrix4().makeTranslation(x,0,z)
   .multiply(new THREE.Matrix4().makeRotationY(angle))
@@ -363,7 +424,7 @@ function rotateStructure(x,z,angle,create){
   const n=npcSpawns[i],v=new THREE.Vector3(n.x,n.y,n.z).applyMatrix4(transform);
   n.x=v.x;n.z=v.z;n.yaw+=angle;
  }
- for(const [list,start] of [[obstacles,obstacleCount],[landmarks,landmarkCount],[floorRegions,floorCount],[stairRoutes,stairCount]]){
+ for(const [list,start] of [[obstacles,obstacleCount],[landmarks,landmarkCount],[floorRegions,floorCount],[stairRoutes,stairCount],[classTiers,tierCount]]){
   for(let i=start;i<list.length;i++){
    const o=list[i],v=new THREE.Vector3(o.x,0,o.z).applyMatrix4(transform);
    o.x=v.x;o.z=v.z;
@@ -408,16 +469,104 @@ for(let i=0;i<18;i++){
  stamp(ballGeo,0x638d40,gardenX+Math.cos(a)*6.1,.65,gardenZ+Math.sin(a)*6.1,.85,.43,.85);
 }
 obstacles.push({x:gardenX,z:gardenZ,w:11,d:11});
+// Black stone hand holding Shiva's damru, on the garden pedestal.
+function gardenDamru(x,z){
+ const stone=0x24282a,lightStone=0x373d3e,band=0xd2d1c6;
+ const sphere=new THREE.SphereGeometry(1,20,14);
+ function oval(c,px,py,pz,a,b,d,rx=0,ry=0,rz=0){
+  stamp(sphere,c,x+px,py,z+pz,a,b,d,ry,rx,rz,true);
+ }
+ function rod(c,a,b,r){
+  const start=new THREE.Vector3(x+a[0],a[1],z+a[2]);
+  const end=new THREE.Vector3(x+b[0],b[1],z+b[2]),v=end.clone().sub(start);
+  const len=v.length(),q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());
+  const e=new THREE.Euler().setFromQuaternion(q),mid=start.add(end).multiplyScalar(.5);
+  stamp(cylGeo,c,mid.x,mid.y,mid.z,r,len,r,e.y,e.x,e.z,true);
+ }
+ box(red,x,1.15,z,2.5,.42,2.5,0,true);
+ box(lightStone,x,1.40,z,1.95,.16,1.95);
+ stamp(new THREE.CylinderGeometry(.50,.74,1.75,24),stone,x,2.30,z,1,1,1,0,0,0,true);
+ for(const y of [1.82,2.00,2.18]){
+  stamp(roundGeo,lightStone,x,y,z,.70,.045,.70);
+  box(band,x,y,z+.685,.62,.045,.045);
+ }
+ oval(stone,0,3.16,0,.60,.70,.43);
+ oval(lightStone,-.30,3.28,.26,.28,.48,.23,0,0,-.4);
+ // Fingers rise behind the drum and curl around its centre.
+ for(const [px,top] of [[-.44,4.25],[-.15,4.64],[.16,4.57],[.43,4.14]]){
+  rod(stone,[px,3.35,-.16],[px-.03,top-.18,-.18],.13);
+  oval(stone,px-.03,top-.13,-.15,.14,.20,.14);
+  rod(lightStone,[px,top-.25,-.13],[px,top-.46,.04],.12);
+ }
+ const drum=new THREE.CylinderGeometry(.42,.16,.55,24);
+ stamp(drum,lightStone,x-.28,3.73,z+.34,1,1,1,0,0,Math.PI/2,true);
+ stamp(drum,lightStone,x+.28,3.73,z+.34,1,1,1,0,0,-Math.PI/2,true);
+ for(const side of [-1,1]){
+  rod(stone,[side*.54,3.73,.34],[side*.57,3.73,.34],.06);
+  for(let j=0;j<8;j++){
+   const a=j*Math.PI/4,b=(j+.5)*Math.PI/4;
+   rod(band,[side*.55,3.73+Math.cos(a)*.39,.34+Math.sin(a)*.39],
+    [0,3.73+Math.cos(b)*.17,.34+Math.sin(b)*.17],.025);
+  }
+ }
+ rod(stone,[-.48,3.13,.28],[-.19,3.63,.52],.19);
+ oval(stone,-.14,3.65,.54,.20,.23,.16);
+}
+gardenDamru(gardenX,gardenZ);
 // AB-2 is reached along the side of E-Library.
 // Rotate the courtyard opening and entrance towards the E-Library approach.
 rotateStructure(85,49,-Math.PI/2,()=>{
  courtyard(85,49);
- box(trim,85,4.35,73.5,8,.55,3,0,true);
- for(let dx of [-3.3,3.3])box(cream,85+dx,2.1,73.5,.42,4.2,.42);
- sign('AB-2',85,4.35,75.05,5.5,1.15,0,'#f2dfc1','#9a332b');
+ box(trim,85,4.35,86,8,.55,3,0,true);
+ for(let dx of [-3.3,3.3])box(cream,85+dx,2.1,86,.42,4.2,.42);
+ sign('AB-2',85,4.35,87.55,5.5,1.15,0,'#f2dfc1','#9a332b');
 });
 faceBuilding(-49,36,28,18,16,'Computer Centre AB-5',-Math.PI/2,'red');
 block(8,25,30,20,16,'M Block');
+// M Block side elevation, with open balconies, red stair towers and a curved bay.
+function mBlockDetails(x,z){
+ const white=0xf0dfc7,rail=0x77483e,panel=0xa63032;
+ const front=z+10;
+ box(white,x-7,8.6,front+.65,3.4,17.2,1.3,0,true);
+ box(panel,x-7,8.8,front+1.34,2.25,16.1,.12);
+ for(let f=1;f<4;f++)box(white,x-7,f*4+.18,front+1.43,2.35,.20,.15);
+ box(white,x-7,17.35,front+.68,4.0,.38,1.8);
+ sign('AB-1',x-7,16.95,front+1.63,2.4,.72,0,'#f0dfc7','#a63032');
+ // Balconies on the field-facing side.
+ const sideX=x-15;
+ for(let f=1;f<4;f++){
+  const y=f*4+.1;
+  box(white,sideX-.85,y,z,1.9,.22,19.5,0,true);
+  box(rail,sideX-1.72,y+.86,z,.07,.08,19.3);
+  box(rail,sideX-1.72,y+.45,z,.06,.06,19.3);
+  for(let dz=-9.4;dz<9.5;dz+=.65)
+   box(rail,sideX-1.72,y+.52,z+dz,.05,.88,.05);
+ }
+ for(let dz=-9.4;dz<=9.5;dz+=4.7)
+  box(white,sideX-1.70,8,z+dz,.24,16,.24,0,true);
+ // Faceted curve around the windowed end of the facade.
+ const pts=[];
+ for(let i=0;i<=8;i++){
+  const t=i/8;pts.push([x+4+t*10.6,front+.18+1.8*Math.sin(t*Math.PI)]);
+ }
+ const bayShape=new THREE.Shape();
+ bayShape.moveTo(4,-10);
+ for(const [px,pz] of pts)bayShape.lineTo(px-x,-(pz-z));
+ bayShape.lineTo(14.6,-10);bayShape.closePath();
+ const bayFloor=new THREE.ExtrudeGeometry(bayShape,{depth:.20,bevelEnabled:false});
+ for(let f=0;f<=4;f++)stamp(bayFloor,white,x,f*4+.10,z,1,1,1,0,-Math.PI/2,0,true);
+ for(let i=0;i<8;i++){
+  const [ax,az]=pts[i],[bx,bz]=pts[i+1],dx=bx-ax,dz=bz-az;
+  const cx=(ax+bx)/2,cz=(az+bz)/2,len=Math.hypot(dx,dz),a=-Math.atan2(dz,dx);
+  for(let f=0;f<4;f++){
+   box(white,cx,f*4+.22,cz,len+.06,.28,.52,a);
+   box(glass,cx,f*4+2.0,cz+.02,len-.12,2.3,.16,a);
+   box(white,ax,f*4+2.0,az,.17,3.7,.24);
+  }
+  box(white,cx,16.35,cz,len+.10,.48,.65,a);
+ }
+}
+mBlockDetails(8,25);
 // Open field immediately to the left of M Block.
 function campusField(x,z,w,d,label='M Block Ground'){
  box(curb,x,.045,z,w+1.2,.08,d+1.2);
@@ -465,6 +614,23 @@ angledBlock(-2,-163,12,14,'Faculty Block B');
 angledBlock(32,-155,12,14,'Faculty Block C');
 block(81,-163,30,22,18,'Faculty Apartments');
 entranceBlock(-49,-61,25,17,14,'Workshop & Incubation','red');
+// CSED is the rear elevation of the workshop, facing its ground.
+function workshopRear(x,z){
+ const back=z-8.5,blue=0x244b78,lightBlue=0x416e94;
+ for(const dx of [-8.3,8.3]){
+  box(blue,x+dx,7.25,back-.23,3.0,13.8,.35);
+  for(let j=0;j<4;j++){
+   box(lightBlue,x+dx,1.9+j*3.4,back-.43,2.7,3.1,.08);
+   box(trim,x+dx,3.55+j*3.4,back-.49,3.0,.12,.13);
+  }
+  box(trim,x+dx-1.5,7.25,back-.43,.18,14,.26);
+  box(trim,x+dx+1.5,7.25,back-.43,.18,14,.26);
+ }
+ box(trim,x,3.15,back-.8,5.5,.28,2.0);
+ sign('CSED',x,11.75,back-.26,5.4,1.6,Math.PI,'#244b78','#ffffff');
+ sign('WORKSHOP & INCUBATION',x,3.18,back-1.82,5.0,.72,Math.PI,'#244b78','#ffffff');
+}
+workshopRear(-49,-61);
 faceBuilding(73,-143,16,24,12,'Annapurna',-Math.PI/2,'red');
 // Additional buildings along the northern campus road.
 faceBuilding(82,-188,16,20,12,'Campus Building C',-Math.PI/2);
@@ -1374,6 +1540,10 @@ document.querySelectorAll('[data-key]').forEach(b=>{
 });
 // Walking follows stairs and bus steps. Floor heights are measured from ground level.
 function walkHeight(x,z,y){
+ for(const t of classTiers){
+  if(Math.abs(x-t.x)<t.w/2&&Math.abs(z-t.z)<t.d/2&&
+   y>=t.base-.15&&y<=t.base+.95)return t.base+t.height;
+ }
  for(const r of stairRoutes){
   if(Math.abs(x-r.x)>r.w/2+.15||Math.abs(z-r.z)>r.d/2+.1)continue;
   const dx=r.toX-r.fromX,dz=r.toZ-r.fromZ;
@@ -1389,7 +1559,7 @@ function walkHeight(x,z,y){
  for(const f of floorRegions){
   if(Math.abs(x-f.x)>f.w/2||Math.abs(z-f.z)>f.d/2)continue;
   const level=THREE.MathUtils.clamp(Math.round(y/f.step),0,f.floors-1)*f.step;
-  if(Math.abs(y-level)<.65)return level;
+  if(Math.abs(y-level)<.85)return level;
  }
  return 0;
 }
