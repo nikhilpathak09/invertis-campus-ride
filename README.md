@@ -16,7 +16,7 @@ npm run dev
 
 Open http://localhost:3000 in Chrome or another WebGL-capable browser. Stop the server with Ctrl+C. Restart the server after changing server.mjs. Refresh the browser after changing game files.
 
-## Controls
+## Controls 
 
 - 1 / 2 / 3 / 4 — walk / bike / car / auto
 - W / S or arrow up / down — forward / reverse
